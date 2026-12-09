@@ -211,6 +211,19 @@ export class RoomDurableObject extends DurableObject<Env> {
       this.ctx.storage.sql.exec(`DELETE FROM players WHERE player_id = ?`, playerId);
       deliveries = this.publish("PLAYER_LEFT", now, { playerId });
       this.enqueueOutbox({ kind: "PLAYER_LEFT", playerId, leftAt: now }, now);
+      this.enqueueOutbox(
+        {
+          kind: "AUDIT",
+          id: crypto.randomUUID(),
+          roomId: room.roomId,
+          actorKind: "PLAYER",
+          actorId: playerId,
+          action: "PLAYER_LEFT",
+          detail: null,
+          createdAt: now,
+        },
+        now,
+      );
     });
     this.afterCommit(deliveries);
     // 離脱した本人の接続は閉じる（トークンはもう使えない）。

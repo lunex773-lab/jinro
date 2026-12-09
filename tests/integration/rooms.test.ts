@@ -154,22 +154,40 @@ describe("rooms", () => {
     const gm = new TestClient();
     await gm.becomeGm();
     const { roomId } = await gm.createRoom();
-    const { body } = await new TestClient().join(roomId, "アリス");
+    const alice = new TestClient();
+    const { body } = await alice.join(roomId, "アリス");
     const player = await eventually(() =>
       env.DB.prepare(`SELECT display_name FROM players WHERE id = ?`)
         .bind(body.playerId)
         .first<{ display_name: string }>(),
     );
     expect(player.display_name).toBe("アリス");
+
+    expect((await alice.request(`/api/rooms/${roomId}/leave`, { method: "POST" })).status).toBe(
+      200,
+    );
+    const left = await eventually(() =>
+      env.DB.prepare(`SELECT left_at FROM players WHERE id = ? AND left_at IS NOT NULL`)
+        .bind(body.playerId)
+        .first<{ left_at: number }>(),
+    );
+    expect(left.left_at).toBeGreaterThan(0);
+
     const actions = await eventually(async () => {
       const r = await env.DB.prepare(
-        `SELECT action FROM audit_logs WHERE room_id = ? ORDER BY created_at`,
+        `SELECT action, actor_kind, detail FROM audit_logs WHERE room_id = ? ORDER BY created_at, rowid`,
       )
         .bind(roomId)
-        .all<{ action: string }>();
-      return r.results.length >= 2 ? r.results.map((a) => a.action) : null;
+        .all<{ action: string; actor_kind: string; detail: string | null }>();
+      return r.results.length >= 3 ? r.results : null;
     });
-    expect(actions).toEqual(["ROOM_CREATED", "PLAYER_JOINED"]);
+    expect(actions.map((a) => [a.action, a.actor_kind])).toEqual([
+      ["ROOM_CREATED", "GM"],
+      ["PLAYER_JOINED", "PLAYER"],
+      ["PLAYER_LEFT", "PLAYER"],
+    ]);
+    // 監査ログに秘密情報（トークン）を入れない。
+    for (const a of actions) expect(a.detail ?? "").not.toMatch(/token/i);
   });
 });
 

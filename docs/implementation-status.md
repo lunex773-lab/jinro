@@ -1,0 +1,67 @@
+# 実装状況（implementation-status.md）
+
+最終更新: 2026-12-09（Phase 1 完了・承認待ち）
+
+凡例: ✅ 完了（テストで確認済み）／🟡 一部／⬜ 未着手
+
+## 1. Phase ごとの状況
+
+| Phase | 内容                       | 状況                      |
+| ----- | -------------------------- | ------------------------- |
+| 0     | 環境調査・計画             | ✅ 承認済み（2026-12-09） |
+| 1     | 基盤構築                   | ✅ 完了・**承認待ち**     |
+| 2     | 基本ゲーム＋UNAS（8 役職） | ⬜                        |
+| 3     | GM 機能                    | ⬜                        |
+| 4     | 拡張エンジン               | ⬜                        |
+| 5     | 完成度向上                 | ⬜                        |
+| 6     | 総合テスト                 | ⬜                        |
+
+## 2. Phase 1 の項目（v1.0.0 第17章 ＋ D-017 / D-019 / D-021 による変更）
+
+| 項目                                          | 状況                       | 実装                                                       | テスト                                                        |
+| --------------------------------------------- | -------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------- |
+| モノレポ構成（pnpm workspace）                | ✅                         | ルート `package.json`・`pnpm-workspace.yaml`               | CI                                                            |
+| TypeScript 共通設定（strict）                 | ✅                         | `tsconfig.base.json`                                       | `pnpm typecheck`                                              |
+| ESLint・Prettier                              | ✅                         | `eslint.config.js`・`.prettierrc.json`                     | `pnpm lint`・`pnpm format:check`                              |
+| 共有パッケージ（型・定数・Zod）               | ✅                         | `packages/shared`                                          | `tests/unit/shared-schemas.test.ts`                           |
+| State Machine（P-03）                         | ✅                         | `packages/game-engine/src/state-machine`                   | `tests/unit/state-machine.test.ts`                            |
+| ~~Expo 初期設定~~ → Web アプリ（D-017）       | ✅                         | `apps/web`（React + Vite）                                 | `tests/e2e/lobby.spec.ts`                                     |
+| Workers 構築（Hono）                          | ✅                         | `services/cloudflare/src`                                  | `tests/integration`・`tests/security`                         |
+| Durable Objects 構築                          | ✅                         | Room DO（SQLite・Hibernation・内部スケジューラー・Outbox） | `tests/integration/rooms.test.ts`（再起動後の状態保持を含む） |
+| D1 構築                                       | ✅                         | `migrations/0001_init.sql`                                 | 同上（Outbox 経由の書き込み）                                 |
+| ~~Better Auth 導入~~ → GM 識別子（D-019）     | ✅                         | `routes/gm.ts`・`security/`                                | GM identity のテスト群                                        |
+| 最小限のルーム作成・参加・ロビー同期（D-021） | ✅                         | `routes/rooms.ts`・Room DO・Web 画面                       | 統合テスト＋E2E                                               |
+| QR コード表示（D-018）                        | ✅（Phase 2 予定を前倒し） | `GmRoomPage.tsx`                                           | E2E（QR の SVG と参加 URL）                                   |
+| GitHub Actions                                | ✅                         | `ci.yml`・`deploy.yml`                                     | GitHub 上で CI 成功（2026-12-09）                             |
+| 開発環境・本番環境の分離                      | ✅                         | `wrangler.toml` の `[env.dev]`・`[env.production]`         | `pnpm deploy:dry-run`                                         |
+| 実際のデプロイ                                | 🟡                         | ワークフローは完成。Secrets 登録後に実行される             | —                                                             |
+
+## 3. 初期完成条件（v1.0.0 第19章）の進み具合
+
+| #      | 条件                                                           | 状況 | 備考                                                                                                  |
+| ------ | -------------------------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------- |
+| 1      | iOS・Android で起動する                                        | 🟡   | スマホのブラウザで動く Web アプリ（D-017）。Chromium のスマホエミュレーションで確認済み。実機は未確認 |
+| 2      | GM がアカウントを作成できる → GM として利用開始できる（D-019） | ✅   |                                                                                                       |
+| 3      | GM がゲームルームを作成できる                                  | ✅   |                                                                                                       |
+| 4      | QR コードでプレイヤーが参加できる                              | ✅   | QR の URL（`/join/<コード>`）からの参加を E2E で確認。カメラでの読み取りは実機で要確認                |
+| 5      | 各プレイヤーが自分の役職を確認できる                           | ⬜   | Phase 2                                                                                               |
+| 6      | 人狼・占い師・騎士の能力が動作する                             | ⬜   | Phase 2（8 役職すべて）                                                                               |
+| 7      | 昼夜の進行が動作する                                           | 🟡   | State Machine のみ                                                                                    |
+| 8      | 投票・処刑が動作する                                           | ⬜   | Phase 2                                                                                               |
+| 9      | 勝敗判定が動作する                                             | ⬜   | Phase 2                                                                                               |
+| 10     | 人間 GM と自動 GM を切り替えられる                             | 🟡   | ルーム作成時にモードを選べる。進行の違いは Phase 3                                                    |
+| 11〜13 | 独自役職・能力・勝利条件                                       | ⬜   | Phase 4                                                                                               |
+| 14     | 通信切断から復帰できる                                         | 🟡   | 再接続とイベントの差分同期（ロビー）は実装・テスト済み                                                |
+| 15     | 秘密情報が漏洩しない                                           | 🟡   | トークンの非公開・受信者ごとの連番・権限チェックをテスト済み。役職などは Phase 2                      |
+| 16     | ゲーム履歴を保存できる                                         | ⬜   | Phase 2 以降                                                                                          |
+| 17     | 重要操作のログを確認できる                                     | 🟡   | 監査ログを D1 に保存（ルーム作成・参加・退出）。閲覧画面は Phase 3                                    |
+
+## 4. テスト（2026-12-09）
+
+| 種類                                                 | 場所                | 件数 | 結果 |
+| ---------------------------------------------------- | ------------------- | ---- | ---- |
+| ユニット（Node）                                     | `tests/unit`        | 19   | ✅   |
+| 統合（workerd）                                      | `tests/integration` | 17   | ✅   |
+| セキュリティ（workerd）                              | `tests/security`    | 17   | ✅   |
+| E2E（Playwright・Chromium のスマホエミュレーション） | `tests/e2e`         | 2    | ✅   |
+| 合計                                                 |                     | 55   | ✅   |

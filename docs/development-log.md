@@ -23,3 +23,50 @@
 ### 次の作業
 
 - 承認後に Phase 1（基盤構築）へ進む。
+
+## 2026-12-09 Phase 1：基盤構築
+
+### 実施内容
+
+- **モノレポ**: pnpm workspace、TypeScript 6（strict）、ESLint 10（型情報あり）、Prettier、Vitest 5（Node と workerd の 2 プロジェクト）。
+- **packages/shared**: フェーズ・GM モード・タイマー初期値・ルームコード・エラーコードの定数、権限・ルーム・イベント封筒の型、Zod スキーマ（表示名・ルームコード・リクエスト・WebSocket メッセージ）。
+- **packages/game-engine**: State Machine（P-03 の遷移表、`phaseVersion`、一時停止と再開による締切延長）。
+- **services/cloudflare**:
+  - Hono の API（ヘルスチェック、GM 識別子、ルーム作成・検索・参加・退出・スナップショット、WebSocket）。
+  - 共通処理（リクエスト ID、構造化ログ、Origin 検証、エラー応答、本文サイズ上限）。
+  - Room Durable Object（SQLite・WebSocket Hibernation・受信者ごとのイベント列・再接続時の差分同期・内部スケジューラー・Outbox・レート制限）。
+  - D1 マイグレーション（`gm_identities`・`rooms`・`players`・`audit_logs`）。
+  - `wrangler.toml` で local / dev / production を分離。
+- **apps/web**: React + Vite の SPA（トップ、GM ホーム、ルーム作成、QR 表示、参加コード入力、名前入力、ロビー、退出）。再接続つき WebSocket、プライバシーシールド、日本語文言の集約、CSP などのセキュリティヘッダー。
+- **テスト**: ユニット 19、統合 17、セキュリティ 17、E2E 2（計 55）。
+- **GitHub Actions**: `ci.yml`（検証一式＋E2E）、`deploy.yml`（dev 自動・production 手動、D1 の自動準備、マイグレーション、デプロイ後の動作確認）。GitHub 上で CI の成功を確認した。
+- **ドキュメント**: `architecture.md`・`database.md`・`api.md`・`game-rules.md`・`implementation-status.md`・`known-issues.md`・`deployment.md`・`README.md` を作成。
+
+### 変更理由・判断
+
+- D-017 / D-019 / D-020 / D-021（ユーザー回答）により、Expo と Better Auth をやめ、Web アプリと端末保存の GM トークンにした。
+- イベント番号を受信者ごとにした（共通の連番だと、番号の飛びから秘密イベントの存在が漏れるため）。
+- 接続状態（PRESENCE）は保存せずに送るだけにした（Free プランの書き込み量の節約）。
+- 存在しないルーム ID で DO を作らないよう、先に D1 で確認するようにした（DO の乱造を防ぐ）。
+- D1 の用意をデプロイ時に自動化した（D-022。P-24 からの変更。Phase 1 報告で確認を依頼）。
+- QR 表示を Phase 2 から前倒しした（数行で済み、参加の E2E に必要だったため）。
+- 画面確認で見つけた問題を直した: 未接続の表示が色だけで分かりにくかったため、文字でも表示するようにした。
+- 退出も監査ログに記録するようにした（参加は記録していたため）。
+
+### 採用したバージョン（2026-12-09 時点で確認）
+
+- TypeScript 6.0.3（TypeScript 7 は typescript-eslint が未対応のため見送り）。
+- Hono 4.13.24（5.0.0 は公開直後のため見送り）。
+- `@cloudflare/vitest-pool-workers` は非推奨になっていたため、後継の `@cloudflare/vitest-plugin` 1.11.1 を使用。
+- GitHub Actions: actions/checkout v7、pnpm/action-setup v6、actions/setup-node v7、actions/upload-artifact v7。
+
+### 未解決
+
+- 実際のデプロイ（ユーザーが Secrets を登録した後に実行される）。
+- 実機（iOS Safari・Android Chrome）での確認。
+- `known-issues.md` の各項目（ルームコード検索のレート制限など）。
+
+### 次の作業
+
+- Phase 1 の報告を行い、承認を待つ。
+- 承認後、Phase 2（基本ゲーム＋UNAS、8 役職）の詳細計画を立てる。
