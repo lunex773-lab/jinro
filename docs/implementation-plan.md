@@ -3,7 +3,18 @@
 - 作成日: 2026-12-08
 - 対象: WEREWOLF GM v1.0.0（`docs/spec/werewolf-gm-design-v1.0.0.md`）＋ UNAS v1.1.0（`docs/spec/unas-v1.1.0.md`）
 - 確定事項: `docs/decisions.md`（D-001〜D-014）
-- 状態: **ユーザー承認待ち**（v1.0.0 第20章・UNAS 第13章の指示どおり、この計画を提示した段階で作業を止めている）
+- 状態: **2026-12-09 承認済み（変更あり）**
+
+> **変更点（2026-12-09）**: ユーザー回答により次の決定を追加した。詳細は `docs/decisions.md`。
+> - D-015: 霊媒は自動
+> - D-016: Cloudflare は Free プラン
+> - D-017: 画面は React + Vite の Web アプリ（Expo は使わない）
+> - D-018: QR はスマホ標準カメラで読む
+> - D-019: GM アカウントなし（端末保存の GM トークン。Better Auth も使わない）
+> - D-020: 同一オリジン配信と HttpOnly Cookie
+> - D-021: Phase 1 の範囲の調整
+>
+> 以下の本文のうち、Expo・Better Auth・パスワード・Maestro に関する記述は、上記の決定で置き換えられている。
 
 ---
 
