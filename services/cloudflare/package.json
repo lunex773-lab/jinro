@@ -1,0 +1,22 @@
+{
+  "name": "@werewolf-gm/cloudflare",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --ip 0.0.0.0 --port 8787",
+    "types": "wrangler types --include-runtime",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "deploy:dry-run": "wrangler deploy --dry-run --outdir dist"
+  },
+  "dependencies": {
+    "@werewolf-gm/game-engine": "workspace:*",
+    "@werewolf-gm/shared": "workspace:*",
+    "hono": "4.13.24",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "wrangler": "4.172.1"
+  }
+}

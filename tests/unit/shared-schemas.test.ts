@@ -44,9 +44,7 @@ describe("request schemas", () => {
   });
 
   it("rejects unknown keys (no mass assignment)", () => {
-    expect(createRoomRequestSchema.safeParse({ gmMode: "AUTO_GM", gmId: "x" }).success).toBe(
-      false,
-    );
+    expect(createRoomRequestSchema.safeParse({ gmMode: "AUTO_GM", gmId: "x" }).success).toBe(false);
     expect(joinRoomRequestSchema.safeParse({ displayName: "a", playerId: "x" }).success).toBe(
       false,
     );
@@ -58,8 +56,6 @@ describe("request schemas", () => {
       lastSequence: 0,
     });
     expect(clientMessageSchema.safeParse({ type: "GM_COMMAND" }).success).toBe(false);
-    expect(clientMessageSchema.safeParse({ type: "HELLO", lastSequence: -1 }).success).toBe(
-      false,
-    );
+    expect(clientMessageSchema.safeParse({ type: "HELLO", lastSequence: -1 }).success).toBe(false);
   });
 });

@@ -1,0 +1,75 @@
+# WEREWOLF GM API + Web 配信用 Worker。
+# - トップレベル: ローカル開発（wrangler dev）・テスト用
+# - [env.dev] / [env.production]: GitHub Actions からデプロイする（docs/deployment.md）
+# Free プラン（D-016）のため、Durable Object は SQLite バックエンドのみを使う。
+
+name = "werewolf-gm-local"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[assets]
+directory = "../../apps/web/dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+# /api/* だけ Worker を通す。静的ファイルは Worker を通さない（無料・無制限。D-016）。
+run_worker_first = ["/api/*"]
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDurableObject"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["RoomDurableObject"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "werewolf-gm-local"
+database_id = "00000000-0000-4000-8000-000000000000"
+migrations_dir = "migrations"
+
+[vars]
+APP_ENV = "local"
+# Vite 開発サーバー経由のアクセスを許可するオリジン（カンマ区切り）。
+TRUSTED_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
+
+[observability]
+enabled = true
+
+# ---------------------------------------------------------------- dev
+[env.dev]
+name = "werewolf-gm-dev"
+
+[env.dev.vars]
+APP_ENV = "dev"
+TRUSTED_ORIGINS = ""
+
+[[env.dev.durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDurableObject"
+
+[[env.dev.d1_databases]]
+binding = "DB"
+database_name = "werewolf-gm-dev"
+# GitHub Actions が Variables の D1_DATABASE_ID_DEV で置き換える。
+database_id = "__D1_DATABASE_ID_DEV__"
+migrations_dir = "migrations"
+
+# ---------------------------------------------------------------- production
+[env.production]
+name = "werewolf-gm"
+
+[env.production.vars]
+APP_ENV = "production"
+TRUSTED_ORIGINS = ""
+
+[[env.production.durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDurableObject"
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "werewolf-gm-prod"
+# GitHub Actions が Variables の D1_DATABASE_ID_PROD で置き換える。
+database_id = "__D1_DATABASE_ID_PROD__"
+migrations_dir = "migrations"

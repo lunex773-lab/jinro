@@ -1,6 +1,6 @@
 /**
  * ルームコード。紛らわしい文字（0/O, 1/I/L）を除いた英数字 6 桁。
- * 32^6 ≒ 10.7 億通り。
+ * 31 文字 × 6 桁 = 31^6 ≒ 8.9 億通り。
  */
 export const ROOM_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 export const ROOM_CODE_LENGTH = 6;

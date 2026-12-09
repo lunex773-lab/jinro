@@ -24,8 +24,7 @@ export interface PlayerPublicView {
 
 /** 受信者本人の情報。 */
 export type ViewerSelfView =
-  | { kind: "GM"; gmId: string }
-  | { kind: "PLAYER"; playerId: string; displayName: string };
+  { kind: "GM"; gmId: string } | { kind: "PLAYER"; playerId: string; displayName: string };
 
 /** 接続時・再接続時に送る、受信者ごとに投影済みの状態。 */
 export interface RoomSnapshot {

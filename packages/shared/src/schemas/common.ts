@@ -6,6 +6,7 @@ import {
 } from "../constants/identifiers";
 
 // 制御文字（改行・タブ等を含む）を拒否する。
+// eslint-disable-next-line no-control-regex -- 制御文字を検出するための意図的な指定
 const CONTROL_CHARS = new RegExp("[\\u0000-\\u001f\\u007f-\\u009f\\u2028\\u2029]");
 
 /** プレイヤー名。文字数はコードポイント単位で数える。 */

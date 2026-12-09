@@ -22,9 +22,6 @@ export interface GameEventEnvelope<TType extends string = string, TPayload = unk
 export type ServerEventPayloads = {
   PLAYER_JOINED: { player: PlayerPublicView };
   PLAYER_LEFT: { playerId: string };
-  PLAYER_RECONNECTED: { playerId: string };
-  /** v1.0.0 13.2 に追加。接続が切れたことを示す（役職とは無関係の公開情報）。 */
-  PLAYER_DISCONNECTED: { playerId: string };
   ROOM_UPDATED: { room: RoomPublicView };
 };
 
@@ -34,10 +31,23 @@ export type ServerEvent = {
   [K in ServerEventType]: GameEventEnvelope<K, ServerEventPayloads[K]>;
 }[ServerEventType];
 
+/**
+ * 接続状態の通知（v1.0.0 13.2 の PLAYER_RECONNECTED と、追加の PLAYER_DISCONNECTED）。
+ * 役職とは無関係の公開情報で、再接続時はスナップショットの connected で復元できる。
+ * そのためイベントストリームには保存せず、その場で送るだけにする
+ * （Free プランの書き込み行数の節約。D-016）。
+ */
+export interface PresenceMessage {
+  type: "PRESENCE";
+  eventType: "PLAYER_RECONNECTED" | "PLAYER_DISCONNECTED";
+  playerId: string;
+}
+
 /** WebSocket でサーバーが送るメッセージ。 */
 export type ServerMessage =
-  | { type: "SNAPSHOT"; snapshot: RoomSnapshot }
+  | { type: "SNAPSHOT"; snapshot: RoomSnapshot; missedEvents: ServerEvent[] }
   | { type: "EVENT"; event: ServerEvent }
+  | PresenceMessage
   | { type: "ERROR"; code: string; message: string };
 
 /** WebSocket の死活確認（DO の自動応答で返す。DO を起こさない）。 */
