@@ -19,7 +19,10 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   timeout: 60_000,
   expect: { timeout: 10_000 },
-  reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
+  outputDir: `${REPO_ROOT}test-results/e2e`,
+  reporter: process.env.CI
+    ? [["list"], ["html", { open: "never", outputFolder: `${REPO_ROOT}playwright-report` }]]
+    : "list",
   use: {
     baseURL: BASE_URL,
     locale: "ja-JP",
