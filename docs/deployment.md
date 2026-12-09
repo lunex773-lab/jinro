@@ -49,9 +49,10 @@ GitHub Actions から Cloudflare（Free プラン。D-016）へデプロイす�
 
 ### 2.3 デプロイ
 
-1. 作業ブランチを main にマージする → `Deploy` が動き、dev 環境へデプロイされる。
+1. 作業ブランチを main にマージする（または早送りで取り込む）→ `Deploy` が動き、dev 環境へデプロイされる。Secrets の登録前に main に取り込んだ場合は、デプロイが飛ばされる（警告だけで失敗にはならない）。登録後に Actions → Deploy → 「Run workflow」→ `dev` で実行する。
 2. Actions の実行結果（Deploy → デプロイ）に表示される URL を開いて確認する。
 3. 本番: Actions → Deploy → 「Run workflow」→ `production` を選んで実行する。
+4. 接続テスト（Phase 3）: dev 環境の URL の `/offline/connection-test`（トップ画面の「端末同士の接続テスト」）。手順は `connection-test.md`。カメラと端末同士の接続は HTTPS でしか動かないので、デプロイした URL で試す。
 
 ## 3. ローカル開発
 
