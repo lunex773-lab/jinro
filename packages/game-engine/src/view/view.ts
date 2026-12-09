@@ -32,6 +32,8 @@ export interface PublicGameView {
   gameId: string;
   phase: GamePhase;
   phaseVersion: number;
+  /** フェーズの開始時刻（epoch ms）。 */
+  phaseStartedAt: number;
   deadlineAt: number | null;
   paused: boolean;
   nightNumber: number;
@@ -96,6 +98,7 @@ export function publicView(state: GameState): PublicGameView {
     gameId: state.gameId,
     phase: state.phase.phase,
     phaseVersion: state.phase.phaseVersion,
+    phaseStartedAt: state.phase.startedAt,
     deadlineAt: state.phase.deadlineAt,
     paused: state.phase.pausedAt !== null,
     nightNumber: state.nightNumber,

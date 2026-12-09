@@ -5,6 +5,8 @@ import { HomePage } from "../routes/HomePage";
 import { JoinCodePage } from "../routes/join/JoinCodePage";
 import { JoinNamePage } from "../routes/join/JoinNamePage";
 import { NotFoundPage } from "../routes/NotFoundPage";
+import { OfflinePlayPage } from "../routes/offline/OfflinePlayPage";
+import { OfflineSetupPage } from "../routes/offline/OfflineSetupPage";
 import { PlayerRoomPage } from "../routes/play/PlayerRoomPage";
 
 export const router = createBrowserRouter([
@@ -14,5 +16,7 @@ export const router = createBrowserRouter([
   { path: "/join", element: <JoinCodePage /> },
   { path: "/join/:code", element: <JoinNamePage /> },
   { path: "/play/:roomId", element: <PlayerRoomPage /> },
+  { path: "/offline/new", element: <OfflineSetupPage /> },
+  { path: "/offline/play", element: <OfflinePlayPage /> },
   { path: "*", element: <NotFoundPage /> },
 ]);

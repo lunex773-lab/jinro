@@ -50,6 +50,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@werewolf-gm/game-engine':
+        specifier: workspace:*
+        version: link:../../packages/game-engine
       '@werewolf-gm/shared':
         specifier: workspace:*
         version: link:../../packages/shared
