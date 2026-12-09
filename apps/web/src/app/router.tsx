@@ -22,6 +22,13 @@ export const router = createBrowserRouter([
       { path: "/play/:roomId", element: <PlayerRoomPage /> },
       { path: "/offline/new", element: <OfflineSetupPage /> },
       { path: "/offline/play", element: <OfflinePlayPage /> },
+      {
+        // 接続テストは実機確認用なので、開いたときだけ読み込む（QR 読み取りのライブラリを含む）。
+        path: "/offline/connection-test",
+        lazy: async () => ({
+          Component: (await import("../routes/offline/ConnectionTestPage")).ConnectionTestPage,
+        }),
+      },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

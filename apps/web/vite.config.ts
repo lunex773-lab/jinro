@@ -4,6 +4,10 @@ import { VitePWA } from "vite-plugin-pwa";
 
 // 開発時は Vite（:5173）から wrangler dev（:8787）へ /api を中継し、同一オリジンとして扱う（D-020）。
 export default defineConfig({
+  // 画面に出す版。接続テストの結果から、どの版を試したかが分かるようにする（GitHub Actions ではコミットの先頭 7 文字）。
+  define: {
+    __APP_BUILD__: JSON.stringify((process.env.GITHUB_SHA ?? "local").slice(0, 7)),
+  },
   plugins: [
     react(),
     // PWA（D-023 / phase2-plan 2.5）: 一度開けば、通信がなくてもオフラインモードを起動できるようにする。
@@ -62,7 +66,9 @@ export default defineConfig({
           groups: [
             {
               debugName: "vendor",
-              name: (id: string) => (id.includes("node_modules") ? "vendor" : null),
+              // QR の読み取り（jsqr）は接続テストを開いたときだけ読み込むので、まとめない。
+              name: (id: string) =>
+                id.includes("node_modules") && !id.includes("jsqr") ? "vendor" : null,
             },
           ],
         },

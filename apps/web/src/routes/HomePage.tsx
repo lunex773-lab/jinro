@@ -42,6 +42,10 @@ export function HomePage() {
           </ButtonLink>
         </div>
         <p className={ui.muted}>{ja.home.hostModeSoon}</p>
+        <Link to="/offline/connection-test" className={ui.listItem}>
+          <span>{ja.home.connectionTest}</span>
+          <span aria-hidden="true">›</span>
+        </Link>
       </Card>
 
       <InstallGuide />

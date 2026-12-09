@@ -1,9 +1,10 @@
 # Workers Static Assets のレスポンスヘッダー（API 応答のヘッダーは Worker 側で付ける）。
+# カメラはホスト方式の QR コードの読み取りに使う（同じオリジンの画面だけ: camera=(self)）。
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=()
   Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
 
 # Service Worker と Manifest は毎回確認させる（新しい版をすぐ見つけられるようにする）。
