@@ -2,9 +2,12 @@
 
 対面人狼の進行を、みんなのスマホで。
 
-GM（進行役）がルームを作り、参加者はスマホのカメラで QR コードを読んで参加する Web アプリです。役職・夜の行動・投票・勝敗はすべてサーバー（Cloudflare Durable Objects）で判定し、各自のスマホには自分に見えてよい情報だけを送ります。
+対面で遊ぶ人狼ゲームの進行（GM）をスマホで行う Web アプリです。遊び方は 2 つあります。
 
-> 開発中（Phase 1：基盤構築まで完了）。ゲーム本体は Phase 2 で実装します。進み具合は [docs/implementation-status.md](docs/implementation-status.md) を参照してください。
+- **オフライン**（インターネット不要）: 1 台のスマホを順番に回して遊びます。役職の確認・夜の行動・投票・勝敗の判定をアプリが行います。ホーム画面に追加しておくと、電波のない場所でも開けます。
+- **オンライン**: GM がルームを作り、参加者は QR コードから各自のスマホで参加します。判定はすべてサーバー（Cloudflare Durable Objects）で行い、各自のスマホには自分に見えてよい情報だけを送ります。
+
+> 開発中。Phase 2（ゲームエンジンとオフラインの「1 台回し」）まで実装済みです。オンラインのゲーム本体は Phase 4 で実装します。進み具合は [docs/implementation-status.md](docs/implementation-status.md) を参照してください。
 
 ## 構成
 
@@ -29,6 +32,8 @@ pnpm build              # 画面のビルド
 pnpm dev:api            # http://localhost:8787 を開く
 ```
 
+オフラインの 1 台回しだけを試すなら、サーバーは不要です（`pnpm --filter @werewolf-gm/web exec vite preview` でビルド成果物を開けます）。
+
 ## 検証
 
 ```bash
@@ -48,6 +53,7 @@ GitHub Actions から Cloudflare にデプロイします。初回に必要な�
 | [docs/spec/](docs/spec/)                                       | 設計書（原文）             |
 | [docs/decisions.md](docs/decisions.md)                         | 決定事項（設計書より優先） |
 | [docs/implementation-plan.md](docs/implementation-plan.md)     | Phase 0 の調査と計画       |
+| [docs/phase2-plan.md](docs/phase2-plan.md)                     | Phase 2 の計画             |
 | [docs/architecture.md](docs/architecture.md)                   | アーキテクチャ             |
 | [docs/database.md](docs/database.md)                           | データベース               |
 | [docs/api.md](docs/api.md)                                     | API・WebSocket             |

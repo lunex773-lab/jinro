@@ -1,6 +1,6 @@
 # アーキテクチャ（architecture.md）
 
-最終更新: 2026-12-09（Phase 1 完了時点）。決定の経緯は `decisions.md` を参照。
+最終更新: 2026-12-09（Phase 2 実装完了時点）。決定の経緯は `decisions.md` を参照。
 
 ## 1. 全体構成
 
@@ -22,13 +22,14 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 
 - **正本は Room DO**（v1.0.0 15.2 / UNAS 8.4）。D1 は検索・一覧・監査用で、DO から Outbox 経由で結果整合的に反映する。
 - **クライアントは表示だけ**を行う。勝敗・役職・タイマー・能力の判定はすべてサーバー（DO）で行う。
+- **例外はオフラインモード**（D-023〜D-026）。サーバーを使わず、同じゲームエンジンを端末の中で動かす（§7・§8）。
 
 ## 2. リポジトリ構成
 
 | パス                   | 内容                                                                                   |
 | ---------------------- | -------------------------------------------------------------------------------------- |
 | `packages/shared`      | 画面とサーバーで共有する型・定数・Zod スキーマ（フェーズ、エラーコード、イベント封筒） |
-| `packages/game-engine` | ゲームエンジン（純粋関数）。Phase 1 は State Machine のみ                              |
+| `packages/game-engine` | ゲームエンジン（純粋関数）。ルール定義・配役・夜・解決・投票・勝敗・投影（§7）         |
 | `services/cloudflare`  | Worker（Hono）・Room DO・D1 マイグレーション・`wrangler.toml`                          |
 | `apps/web`             | React + Vite の SPA（D-017）                                                           |
 | `tests/`               | `unit`（Node）、`integration`・`security`（workerd）、`e2e`（Playwright）              |
@@ -100,6 +101,7 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 - `stores/room-store.ts`: スナップショットとイベントを適用する。番号の飛びを見つけたら再同期を要求する。
 - `components/PrivacyShield.tsx`: ゲーム中は、画面が裏に回ったときに内容を隠し、タップするまで表示しない（ロビーでは無効）。
 - セキュリティヘッダー（CSP、`X-Frame-Options: DENY` など）は `public/_headers` で付ける。
+- `features/offline/`: オフライン「1 台回し」（§8）。`features/pwa/`: Service Worker の登録と更新の通知。
 
 ## 6. 環境
 
@@ -110,3 +112,42 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 | production | `werewolf-gm`       | `werewolf-gm-prod`    | 手動実行でデプロイ            |
 
 設定は `services/cloudflare/wrangler.toml` の `[env.dev]` / `[env.production]`。手順は `deployment.md`。
+
+## 7. ゲームエンジン（packages/game-engine。Phase 2）
+
+ブラウザ（オフライン）とサーバー（Durable Object。Phase 4）の両方で同じものを動かす（D-026）。Cloudflare にも React にも依存しない。
+
+| ディレクトリ     | 内容                                                                                                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `rules/`         | ルールの型（陣営・役職・能力・勝利条件）と初期 8 役職のプリセット。効果は宣言型（`KILL` / `PROTECT` / `INVESTIGATE`）で任意コードなし |
+| `setup/`         | おすすめ配役（P-27）・開始条件の検証（P-26）・配役（恋人は 2 人 1 組）                                                                |
+| `random/`        | 乱数は引数で受け取る。テストは種から作る再現可能な乱数、本番は暗号論的乱数                                                            |
+| `night/`         | 夜の操作の割り当て（能力・ダミー・観戦）、選べる対象、ダミー操作 4 種類の出題と答え合わせ                                             |
+| `resolution/`    | 夜の解決（P-07: 保護 → 襲撃 → 毒 → 結果 → 恋人の後追い）。夜の行動は同時（D-030）                                                     |
+| `voting/`        | 集計（P-05 / D-027）                                                                                                                  |
+| `victory/`       | 勝敗（P-08 / D-008）                                                                                                                  |
+| `game/`          | ゲーム全体の状態（JSON にそのまま変換できる形）・コマンド・`createGame` / `applyCommand`                                              |
+| `view/`          | 投影。`playerView`（本人用）と `publicView`（全員用）。他人の役職は終了後にだけ出す                                                   |
+| `state-machine/` | フェーズ遷移（Phase 1）                                                                                                               |
+
+- `applyCommand(state, command, ctx) → Result<GameState>`。時刻・乱数・ID は `ctx` から受け取る。元の状態は変更しない。
+- コマンドの `playerId` が本当にその人の操作かどうか（認証）は呼び出し側で保証する（オンラインはサーバーがトークンで、1 台回しは手番の管理で）。
+- 占い・霊媒の結果を出す時期はゲーム設定で切り替える（`AT_DAWN`: 夜明け。オンライン・ホスト方式。`ON_SUBMIT`: 選んだ直後で選び直し不可。1 台回し）。
+- `phase2-plan.md` との違い: `apply` はイベントの一覧を返さず、新しい状態だけを返す。受信者ごとのイベントは Phase 3・4 で投影の差分から作る（`known-issues.md`）。ルールの型は `packages/shared` ではなくエンジンに置いた（エンジンだけが使うため）。
+
+## 8. オフラインモードと PWA（Phase 2）
+
+```
+トップ画面 ─┬─ オフラインで遊ぶ … 1 台回し（Phase 2）／ホスト方式（Phase 3）
+            └─ オンラインで遊ぶ … 参加・GM（Phase 1 のロビー）
+```
+
+- **1 台回し**（`apps/web/src/features/offline/`）
+  - `controller.ts`: 手番の進行を管理する純粋な関数。ゲームのルールはエンジンに任せ、ここでは「誰の番か」「秘密の画面を出してよいか」だけを決める。秘密の画面（役職・夜の手番・投票）の前には必ず手渡し画面を挟む。持ち時間（P-28 / P-29）の前に次へ進む操作や、時間切れ後の操作は拒否する。
+  - `store.ts`・`storage.ts`: 操作のたびに localStorage（`wg.offlineGame.v1`）に保存。再開時、秘密の画面の途中ならその人の手渡し画面に戻す。ゲーム終了時に消す（P-34）。
+  - サーバー（`/api`）は一切呼ばない（E2E で確認）。
+- **PWA**（`vite-plugin-pwa` 2.0.0）
+  - ビルド時に Manifest と Service Worker（Workbox）を作り、画面のファイルをすべて事前に保存する。`/api` は保存しない。
+  - 新しい版は「更新する」ボタンで反映する。ゲーム中の画面では通知を出さない。1 時間ごと（オンライン時）に新しい版を確認する。
+  - `sw.js` と `manifest.webmanifest` は `Cache-Control: no-cache`（`public/_headers`）。
+  - オフラインで使うには、一度オンラインで開いておく必要がある。
