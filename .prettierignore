@@ -1,0 +1,6 @@
+pnpm-lock.yaml
+dist/
+.wrangler/
+coverage/
+docs/spec/
+services/cloudflare/worker-configuration.d.ts

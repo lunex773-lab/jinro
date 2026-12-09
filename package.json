@@ -1,0 +1,39 @@
+{
+  "name": "werewolf-gm",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "pnpm --filter @werewolf-gm/cloudflare dev",
+    "dev:web": "pnpm --filter @werewolf-gm/web dev",
+    "build": "pnpm --filter @werewolf-gm/web build",
+    "typecheck": "pnpm -r --parallel typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:unit": "vitest run --project unit",
+    "test:workers": "vitest run --project workers",
+    "test:e2e": "playwright test --config tests/e2e/playwright.config.ts",
+    "db:migrate:local": "pnpm --filter @werewolf-gm/cloudflare db:migrate:local",
+    "deploy:dry-run": "pnpm --filter @werewolf-gm/cloudflare deploy:dry-run"
+  },
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.11.1",
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "@werewolf-gm/game-engine": "workspace:*",
+    "@werewolf-gm/shared": "workspace:*",
+    "eslint": "10.16.0",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.2",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
+  }
+}
