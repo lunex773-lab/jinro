@@ -1,0 +1,18 @@
+import { createBrowserRouter } from "react-router";
+import { GmHomePage } from "../routes/gm/GmHomePage";
+import { GmRoomPage } from "../routes/gm/GmRoomPage";
+import { HomePage } from "../routes/HomePage";
+import { JoinCodePage } from "../routes/join/JoinCodePage";
+import { JoinNamePage } from "../routes/join/JoinNamePage";
+import { NotFoundPage } from "../routes/NotFoundPage";
+import { PlayerRoomPage } from "../routes/play/PlayerRoomPage";
+
+export const router = createBrowserRouter([
+  { path: "/", element: <HomePage /> },
+  { path: "/gm", element: <GmHomePage /> },
+  { path: "/gm/rooms/:roomId", element: <GmRoomPage /> },
+  { path: "/join", element: <JoinCodePage /> },
+  { path: "/join/:code", element: <JoinNamePage /> },
+  { path: "/play/:roomId", element: <PlayerRoomPage /> },
+  { path: "*", element: <NotFoundPage /> },
+]);

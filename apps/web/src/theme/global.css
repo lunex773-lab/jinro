@@ -1,0 +1,74 @@
+/* ダークファンタジー（v1.0.0 11.1）：黒・濃紺を基調に、ゴールドをアクセントにする。 */
+:root {
+  --color-bg: #06070d;
+  --color-surface: #0d1222;
+  --color-surface-2: #141b32;
+  --color-border: #262f4f;
+  --color-text: #ece6d6;
+  --color-text-muted: #9aa0b8;
+  --color-gold: #c9a24a;
+  --color-gold-strong: #e3c06a;
+  --color-on-gold: #1a1406;
+  --color-danger: #d0604c;
+  --color-ok: #5fae7d;
+  --radius: 14px;
+  --font-body:
+    system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+  --font-display: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif;
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: radial-gradient(120% 60% at 50% -10%, #1a2140 0%, transparent 60%), var(--color-bg);
+  background-attachment: fixed;
+  color: var(--color-text);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: var(--color-gold-strong);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  margin: 0;
+}
+
+input,
+button,
+select {
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-gold-strong);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
