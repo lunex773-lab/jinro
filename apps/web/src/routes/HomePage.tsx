@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ButtonLink, Card, Screen, ui } from "../components/ui";
 import { ja } from "../i18n/ja";
 import { hasSavedSession } from "../features/offline/storage";
+import { InstallGuide } from "../features/pwa/InstallGuide";
 import { loadJoinHistory } from "../stores/history";
 
 /** インターネットへの接続状態（目安。オンラインモードの注意書きに使う）。 */
@@ -42,6 +43,8 @@ export function HomePage() {
         </div>
         <p className={ui.muted}>{ja.home.hostModeSoon}</p>
       </Card>
+
+      <InstallGuide />
 
       <Card title={ja.home.onlineTitle}>
         <p className={ui.muted}>{ja.home.onlineDescription}</p>

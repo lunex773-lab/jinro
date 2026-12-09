@@ -110,6 +110,29 @@ export const ja = {
     INTERNAL_ERROR: "サーバーでエラーが発生しました。",
     NETWORK_ERROR: "通信できませんでした。電波状況を確認してください。",
   } satisfies Record<ErrorCode | "NETWORK_ERROR", string>,
+  pwa: {
+    updateAvailable: "新しいバージョンがあります。",
+    update: "更新する",
+    later: "あとで",
+    install: {
+      title: "ホーム画面に追加する",
+      why: "ホーム画面に追加すると、インターネットがない場所でもアプリのようにすぐ開けます。端末に保存したゲームも消えにくくなります。",
+      iphone: "iPhone（Safari）",
+      iphoneSteps: [
+        "画面下の共有ボタン（四角に上向き矢印）を押す",
+        "「ホーム画面に追加」を選ぶ",
+        "「追加」を押す",
+      ],
+      android: "Android（Chrome）",
+      androidSteps: [
+        "右上のメニュー（︙）を押す",
+        "「ホーム画面に追加」または「アプリをインストール」を選ぶ",
+        "「追加」または「インストール」を押す",
+      ],
+      firstTime:
+        "オフラインで使うには、インターネットにつながっているときに一度このページを開いておく必要があります。",
+    },
+  },
   notFound: "ページが見つかりません。",
   offline: {
     setupTitle: "1 台回しの準備",
