@@ -10,7 +10,7 @@
     "dev:api": "pnpm --filter @werewolf-gm/cloudflare dev",
     "dev:web": "pnpm --filter @werewolf-gm/web dev",
     "build": "pnpm --filter @werewolf-gm/web build",
-    "typecheck": "pnpm -r --parallel typecheck",
+    "typecheck": "pnpm -r --parallel typecheck && tsc -p tests/tsconfig.json && tsc -p tests/e2e/tsconfig.json",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
