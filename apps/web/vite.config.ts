@@ -59,7 +59,12 @@ export default defineConfig({
       output: {
         // ライブラリ（node_modules）を別ファイルにする。アプリだけを更新したとき、ライブラリ部分は再取得しなくて済む。
         codeSplitting: {
-          groups: [{ name: (id: string) => (id.includes("node_modules") ? "vendor" : null) }],
+          groups: [
+            {
+              debugName: "vendor",
+              name: (id: string) => (id.includes("node_modules") ? "vendor" : null),
+            },
+          ],
         },
       },
     },
