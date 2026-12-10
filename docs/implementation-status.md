@@ -1,6 +1,6 @@
 # 実装状況（implementation-status.md）
 
-最終更新: 2026-12-09（Phase 3 実施中。接続テスト画面を実装し、実機確認待ち）
+最終更新: 2026-12-10（Phase 3 実施中。接続テスト画面を dev 環境に公開し、実機確認待ち）
 
 凡例: ✅ 完了（テストで確認済み）／🟡 一部／🚧 実装中／⬜ 未着手
 
@@ -63,7 +63,7 @@
 | --- | ---------------------------------------------- | ---- | -------------------------------------------------------- | ------------------------------------------------------------------------ |
 | 1   | 接続情報の符号化（QR コード用）                | ✅   | `apps/web/src/features/p2p/signal-code.ts`               | `tests/unit/signal-code.test.ts`（可逆性・不正な入力・圧縮爆弾・大きさ） |
 | 2   | 接続テスト画面（WebRTC・QR 読み取り・記録）    | ✅   | `features/p2p/`・`routes/offline/ConnectionTestPage.tsx` | `tests/unit/p2p-diagnostics.test.ts`・`tests/e2e/connection.spec.ts`     |
-| 3   | 接続テスト画面の公開（Cloudflare の dev 環境） | ⏳   | `deploy.yml`（main への取り込みと Secrets の登録が必要） | —                                                                        |
+| 3   | 接続テスト画面の公開（Cloudflare の dev 環境） | ✅   | `deploy.yml`（2026-12-10 に初めてデプロイ）              | デプロイ後のヘルスチェック（GitHub Actions）                             |
 | 4   | 実機での接続確認                               | ⏳   | 手順は `docs/connection-test.md`                         | ユーザーに依頼                                                           |
 | 5   | ホスト方式の本体                               | ⬜   | 実機確認の結果を見て計画する                             | —                                                                        |
 
