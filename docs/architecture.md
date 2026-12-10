@@ -133,12 +133,12 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 - `applyCommand(state, command, ctx) → Result<GameState>`。時刻・乱数・ID は `ctx` から受け取る。元の状態は変更しない。
 - コマンドの `playerId` が本当にその人の操作かどうか（認証）は呼び出し側で保証する（オンラインはサーバーがトークンで、1 台回しは手番の管理で）。
 - 占い・霊媒の結果を出す時期はゲーム設定で切り替える（`AT_DAWN`: 夜明け。オンライン・ホスト方式。`ON_SUBMIT`: 選んだ直後で選び直し不可。1 台回し）。
-- `phase2-plan.md` との違い: `apply` はイベントの一覧を返さず、新しい状態だけを返す。受信者ごとのイベントは Phase 3・4 で投影の差分から作る（`known-issues.md`）。ルールの型は `packages/shared` ではなくエンジンに置いた（エンジンだけが使うため）。
+- `phase2-plan.md` との違い: `apply` はイベントの一覧を返さず、新しい状態だけを返す。受信者ごとのイベントは Phase 4 で投影の差分から作る（`known-issues.md`）。ルールの型は `packages/shared` ではなくエンジンに置いた（エンジンだけが使うため）。
 
 ## 8. オフラインモードと PWA（Phase 2）
 
 ```
-トップ画面 ─┬─ オフラインで遊ぶ … 1 台回し（Phase 2）／ホスト方式（Phase 3）
+トップ画面 ─┬─ オフラインで遊ぶ … 1 台回し（Phase 2）。ホスト方式は保留（D-032）
             └─ オンラインで遊ぶ … 参加・GM（Phase 1 のロビー）
 ```
 
@@ -152,7 +152,9 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
   - `sw.js` と `manifest.webmanifest` は `Cache-Control: no-cache`（`public/_headers`）。
   - オフラインで使うには、一度オンラインで開いておく必要がある。
 
-## 9. ホスト方式（Phase 3。接続テストまで実装）
+## 9. ホスト方式（Phase 3。接続テストまで実装し、保留中。D-032）
+
+接続テスト画面は `/offline/connection-test` を直接開いたときだけ使える（トップ画面からの入口はない）。
 
 ```
 ホスト ──（QR: オファー）──▶ ゲスト

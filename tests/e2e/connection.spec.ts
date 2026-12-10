@@ -2,7 +2,7 @@ import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
 import { expect, test } from "@playwright/test";
 
 /**
- * Phase 3 の最初の工程：端末同士の接続テスト画面（ホスト方式の実機確認用）。
+ * Phase 3 の最初の工程：端末同士の接続テスト画面（ホスト方式の実機確認用。ホスト方式は保留中で、画面は URL を直接開いて使う。D-032）。
  * 端末ごとに別のブラウザコンテキストを使い、相手の画面の QR コードを「偽のカメラ」に写して読み合う。
  * WebRTC のデータチャネルでつながること、サーバー（/api）には何も送らないことを確かめる。
  */
@@ -55,8 +55,8 @@ async function newDevice(browser: Browser): Promise<Device> {
 }
 
 async function openConnectionTest(page: Page): Promise<void> {
-  await page.goto("/");
-  await page.getByRole("link", { name: /端末同士の接続テスト/ }).click();
+  // トップ画面からの入口はない（ホスト方式は保留。D-032）。URL を直接開く。
+  await page.goto("/offline/connection-test");
   await expect(page.getByRole("heading", { name: "接続テスト" })).toBeVisible();
 }
 

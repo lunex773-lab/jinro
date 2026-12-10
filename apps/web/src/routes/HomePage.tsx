@@ -41,11 +41,7 @@ export function HomePage() {
             {ja.home.passAndPlay}
           </ButtonLink>
         </div>
-        <p className={ui.muted}>{ja.home.hostModeSoon}</p>
-        <Link to="/offline/connection-test" className={ui.listItem}>
-          <span>{ja.home.connectionTest}</span>
-          <span aria-hidden="true">›</span>
-        </Link>
+        <p className={ui.muted}>{ja.home.ownPhones}</p>
       </Card>
 
       <InstallGuide />

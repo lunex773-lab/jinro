@@ -21,8 +21,8 @@ export const ja = {
     offlineDescription: "インターネットがなくても遊べます。1 台のスマホを順番に回して使います。",
     passAndPlay: "1 台を回して遊ぶ",
     resume: "続きから再開",
-    hostModeSoon: "各自のスマホで遊ぶ方式（ホスト方式）は準備中です。",
-    connectionTest: "端末同士の接続テスト（ホスト方式の準備）",
+    ownPhones:
+      "各自のスマホで遊ぶときは、下の「オンラインで遊ぶ」を使ってください（インターネットが必要です）。",
     onlineTitle: "オンラインで遊ぶ",
     onlineDescription: "各自のスマホで参加します。インターネット接続が必要です。",
     offlineNow: "インターネットに接続していません。オフラインの遊び方を使ってください。",
