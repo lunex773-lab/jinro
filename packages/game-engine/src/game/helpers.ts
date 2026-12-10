@@ -17,6 +17,11 @@ export function alivePlayers(state: GameState): PlayerState[] {
   return state.players.filter((p) => p.alive);
 }
 
+/** 昼の議論を終えるのに必要な賛成の人数（生存者の過半数。P-45）。 */
+export function dayEndThreshold(state: GameState): number {
+  return Math.floor(alivePlayers(state).length / 2) + 1;
+}
+
 export function roleOf(state: GameState, player: PlayerState): RoleDefinition {
   return findRole(state.ruleset, player.roleId);
 }

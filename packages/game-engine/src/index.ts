@@ -6,7 +6,8 @@ export * from "./rules/ruleset";
 export * from "./setup/composition";
 export * from "./game/types";
 export * from "./game/engine";
-export { applyDeaths, cloneJson, sortBySeat } from "./game/helpers";
+export { applyDeaths, cloneJson, dayEndThreshold, sortBySeat } from "./game/helpers";
+export * from "./progression/progression";
 export * from "./night/dummy";
 export {
   automaticAbilities,

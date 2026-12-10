@@ -31,6 +31,17 @@ export interface GameSettings {
     nightSeconds: number | null;
     votingSeconds: number | null;
   };
+  /**
+   * 自動進行（オンラインの AUTO_GM。P-37）。指定すると、発表の画面と配役確認の完了後にも締切を付ける。
+   * エンジン自身は締切が来ても進めない。進行役（サーバー）が `nextAutomaticStep` を見て進める。
+   * 1 台回しでは指定しない。
+   */
+  autoAdvance?: {
+    /** 全員が役職を確認してから夜になるまで（秒）。 */
+    afterRolesConfirmedSeconds: number;
+    /** 夜明けの発表・投票結果の発表を表示しておく時間（秒）。 */
+    revealSeconds: number;
+  };
 }
 
 export type DeathCause = "ATTACK" | "POISON" | "EXECUTION" | "LINKED_DEATH";
@@ -158,6 +169,11 @@ export interface GameState {
   voting: VoteRound | null;
   voteHistory: VoteOutcome[];
   result: GameResult | null;
+  /**
+   * 昼の議論を終えることに賛成した人（D-033 / P-45）。昼の間だけ使う。
+   * Phase 2 の保存データにはないので省略可能にしている。
+   */
+  dayEndRequests?: string[];
 }
 
 /** エンジンに外から渡すもの。時刻と乱数を自分で作らないことで、テストと再現ができる。 */
@@ -169,8 +185,11 @@ export interface EngineContext {
 
 export type GameCommand =
   | { type: "CONFIRM_ROLE"; playerId: string }
-  /** 次のフェーズへ進む（配役確認→夜、夜明け→昼/終了、昼→投票、投票結果→夜/決選投票/終了）。 */
-  | { type: "ADVANCE" }
+  /**
+   * 次のフェーズへ進む（配役確認→夜、夜明け→昼/終了、昼→投票、投票結果→夜/決選投票/終了）。
+   * force は配役確認を全員が終えていなくても夜へ進む（GM の「確認を待たずに夜へ進む」。P-40）。
+   */
+  | { type: "ADVANCE"; force?: boolean }
   | { type: "SUBMIT_ABILITY"; playerId: string; abilityId: string; targetIds: string[] }
   | { type: "CLEAR_ABILITY"; playerId: string; abilityId: string }
   | { type: "COMPLETE_DUMMY"; playerId: string; answer: DummyAnswer }
@@ -180,4 +199,9 @@ export type GameCommand =
   /** 一斉指さし方式で処刑者を入力する（P-33）。null は処刑なし。 */
   | { type: "RECORD_EXECUTION"; targetId: string | null }
   | { type: "EXTEND_DAY"; seconds: number }
+  /** 昼の議論を終えることへの賛成（agree: true）・取り消し（false）。過半数で投票へ進む（P-45）。 */
+  | { type: "REQUEST_END_DAY"; playerId: string; agree: boolean }
+  /** 一時停止・再開（P-03）。 */
+  | { type: "PAUSE" }
+  | { type: "RESUME" }
   | { type: "CANCEL" };

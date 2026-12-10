@@ -12,13 +12,25 @@ import { DEFAULT_KNIGHT_SETTINGS, applyRuleSettings, findAbility } from "../rule
 import type { RuleSet } from "../rules/types";
 import type { RoleCounts } from "../setup/composition";
 import { assignRoles, validateComposition } from "../setup/composition";
-import { initialPhaseState, transitionPhase } from "../state-machine/phase-state";
+import {
+  initialPhaseState,
+  pausePhase,
+  resumePhase,
+  transitionPhase,
+} from "../state-machine/phase-state";
 import { isDummyAnswerCorrect } from "../night/dummy";
 import { investigations, isImmediate, selectableTargets, startNight } from "../night/tasks";
 import { resolveNight } from "../resolution/night-resolution";
 import { evaluateVictory } from "../victory/victory";
 import { startVoteRound, tallyVotes, voteOptions } from "../voting/voting";
-import { alivePlayers, applyDeaths, fail, findPlayer } from "./helpers";
+import {
+  alivePlayers,
+  applyDeaths,
+  dayEndThreshold,
+  fail,
+  findPlayer,
+  sortBySeat,
+} from "./helpers";
 import type {
   EngineContext,
   GameCommand,
@@ -41,6 +53,9 @@ export const DEFAULT_GAME_SETTINGS: GameSettings = {
 
 /** 1 回の延長で延ばせる上限（秒）。 */
 export const MAX_DAY_EXTENSION_SECONDS = 600;
+
+/** 自動進行の表示時間（秒）の範囲（P-37）。 */
+export const AUTO_ADVANCE_LIMITS = { min: 1, max: 60 } as const;
 
 export interface CreateGameInput {
   /** 席順に並べた参加者。 */
@@ -149,6 +164,14 @@ function validateSettings(settings: GameSettings): string | null {
   ) {
     return "votingSeconds is out of range";
   }
+  const auto = settings.autoAdvance;
+  if (
+    auto !== undefined &&
+    (!within(auto.afterRolesConfirmedSeconds, AUTO_ADVANCE_LIMITS) ||
+      !within(auto.revealSeconds, AUTO_ADVANCE_LIMITS))
+  ) {
+    return "autoAdvance is out of range";
+  }
   return null;
 }
 
@@ -160,6 +183,9 @@ function durationMs(settings: GameSettings, phase: GamePhase): number | null {
       return settings.timers.dayDiscussionSeconds * 1000;
     case "VOTING":
       return settings.timers.votingSeconds === null ? null : settings.timers.votingSeconds * 1000;
+    case "NIGHT_RESOLUTION":
+    case "VOTE_RESOLUTION":
+      return settings.autoAdvance === undefined ? null : settings.autoAdvance.revealSeconds * 1000;
     default:
       return null;
   }
@@ -197,14 +223,14 @@ export function applyCommand(
   if (isTerminalPhase(state.phase.phase)) {
     return fail("INVALID_PHASE_TRANSITION", "the game is over");
   }
-  if (state.phase.pausedAt !== null && command.type !== "CANCEL") {
+  if (state.phase.pausedAt !== null && command.type !== "CANCEL" && command.type !== "RESUME") {
     return fail("GAME_PAUSED", "game is paused");
   }
   switch (command.type) {
     case "CONFIRM_ROLE":
-      return confirmRole(state, command.playerId);
+      return confirmRole(state, command.playerId, ctx);
     case "ADVANCE":
-      return advance(state, ctx);
+      return advance(state, command.force === true, ctx);
     case "SUBMIT_ABILITY":
       return submitAbility(state, command.playerId, command.abilityId, command.targetIds, ctx);
     case "CLEAR_ABILITY":
@@ -257,44 +283,59 @@ export function applyCommand(
         phase: { ...state.phase, deadlineAt: Math.max(deadline, ctx.now) + command.seconds * 1000 },
       });
     }
+    case "REQUEST_END_DAY":
+      return requestEndDay(state, command.playerId, command.agree, ctx);
+    case "PAUSE": {
+      const phase = pausePhase(state.phase, ctx.now);
+      return phase.ok ? ok({ ...state, phase: phase.value }) : phase;
+    }
+    case "RESUME": {
+      const phase = resumePhase(state.phase, ctx.now);
+      return phase.ok ? ok({ ...state, phase: phase.value }) : phase;
+    }
     case "CANCEL": {
       const moved = moveTo(state, "CANCELLED", "CANCELLED", ctx);
-      return moved.ok ? ok({ ...moved.value, night: null, voting: null }) : moved;
+      return moved.ok
+        ? ok({ ...moved.value, night: null, voting: null, dayEndRequests: [] })
+        : moved;
     }
   }
 }
 
-function confirmRole(state: GameState, playerId: string): EngineResult {
+function confirmRole(state: GameState, playerId: string, ctx: EngineContext): EngineResult {
   const wrong = requirePhase(state, "ROLE_ASSIGNMENT");
   if (wrong) return wrong;
   if (findPlayer(state, playerId) === undefined) return fail("NOT_FOUND", "unknown player");
-  return ok({
-    ...state,
-    players: state.players.map((p) => (p.id === playerId ? { ...p, roleConfirmed: true } : p)),
-  });
+  const players = state.players.map((p) => (p.id === playerId ? { ...p, roleConfirmed: true } : p));
+  const auto = state.settings.autoAdvance;
+  // 自動進行: 全員がそろったら、少し間をおいて夜になる締切を付ける（P-37）。
+  const deadlineAt =
+    auto !== undefined && state.phase.deadlineAt === null && players.every((p) => p.roleConfirmed)
+      ? ctx.now + auto.afterRolesConfirmedSeconds * 1000
+      : state.phase.deadlineAt;
+  return ok({ ...state, players, phase: { ...state.phase, deadlineAt } });
 }
 
-function advance(state: GameState, ctx: EngineContext): EngineResult {
+function advance(state: GameState, force: boolean, ctx: EngineContext): EngineResult {
   switch (state.phase.phase) {
     case "ROLE_ASSIGNMENT": {
-      if (state.players.some((p) => !p.roleConfirmed)) {
+      if (!force && state.players.some((p) => !p.roleConfirmed)) {
         return fail("CONFLICT", "not every player has confirmed the role");
       }
-      return enterNight(state, 1, "ROLES_CONFIRMED", ctx);
+      return enterNight(state, 1, force ? "ROLES_FORCED" : "ROLES_CONFIRMED", ctx);
     }
     case "NIGHT_RESOLUTION": {
       const finished = finishIfDecided(state, ctx);
       if (finished !== null) return finished;
-      return moveTo({ ...state, dayNumber: state.nightNumber }, "DAY", "DAWN", ctx);
-    }
-    case "DAY": {
-      const voting = startVoteRound(
-        state,
-        1,
-        alivePlayers(state).map((p) => p.id),
+      return moveTo(
+        { ...state, dayNumber: state.nightNumber, dayEndRequests: [] },
+        "DAY",
+        "DAWN",
+        ctx,
       );
-      return moveTo({ ...state, voting }, "VOTING", "DISCUSSION_ENDED", ctx);
     }
+    case "DAY":
+      return startVoting(state, "DISCUSSION_ENDED", ctx);
     case "VOTE_RESOLUTION": {
       const last = state.voteHistory[state.voteHistory.length - 1];
       if (last?.result.type === "RUNOFF") {
@@ -308,6 +349,35 @@ function advance(state: GameState, ctx: EngineContext): EngineResult {
     default:
       return fail("INVALID_PHASE_TRANSITION", `cannot advance from ${state.phase.phase}`);
   }
+}
+
+function startVoting(state: GameState, reason: string, ctx: EngineContext): EngineResult {
+  const voting = startVoteRound(
+    state,
+    1,
+    alivePlayers(state).map((p) => p.id),
+  );
+  return moveTo({ ...state, voting, dayEndRequests: [] }, "VOTING", reason, ctx);
+}
+
+function requestEndDay(
+  state: GameState,
+  playerId: string,
+  agree: boolean,
+  ctx: EngineContext,
+): EngineResult {
+  const wrong = requirePhase(state, "DAY");
+  if (wrong) return wrong;
+  if (findPlayer(state, playerId)?.alive !== true) {
+    return fail("FORBIDDEN", "only living players can end the discussion");
+  }
+  const current = new Set(state.dayEndRequests ?? []);
+  if (agree) current.add(playerId);
+  else current.delete(playerId);
+  // 席順に並べて保存する（押した順番を残さない）。
+  const next: GameState = { ...state, dayEndRequests: sortBySeat(state, current) };
+  const agreed = next.dayEndRequests?.length ?? 0;
+  return agreed >= dayEndThreshold(next) ? startVoting(next, "DISCUSSION_AGREED", ctx) : ok(next);
 }
 
 function enterNight(

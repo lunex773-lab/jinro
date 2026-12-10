@@ -2,7 +2,7 @@ import type { GamePhase } from "@werewolf-gm/shared";
 import { isTerminalPhase } from "@werewolf-gm/shared";
 import { findAbility, findRole } from "../rules/ruleset";
 import type { RoleCounts } from "../setup/composition";
-import { findPlayer } from "../game/helpers";
+import { dayEndThreshold, findPlayer } from "../game/helpers";
 import type {
   DawnReport,
   GameResult,
@@ -49,6 +49,10 @@ export interface PublicGameView {
   result: GameResult | null;
   /** 終了後だけ、全員の役職を公開する（P-13）。 */
   revealedRoles: Record<string, string> | null;
+  /** 配役確認中: 確認を終えた人数（誰が終えたかは出さない）。 */
+  rolesConfirmed: { confirmed: number; total: number } | null;
+  /** 昼: 議論を終えることに賛成した人数と、必要な人数（誰が賛成したかは出さない。P-45）。 */
+  dayEnd: { agreed: number; required: number } | null;
 }
 
 export interface AllyView {
@@ -91,7 +95,29 @@ export interface PlayerGameView extends PublicGameView {
   /** 投票中: 自分の投票（未投票なら null）。 */
   ownVote: { targetId: string | null } | null;
   voteOptions: string[];
+  /** 昼: 自分が議論を終えることに賛成しているか。 */
+  ownDayEndRequest: boolean;
 }
+
+/**
+ * 死亡者（Spectator）に見せる情報（UNAS 第6章）。生存者用とは別の型にする（UNAS 6.3）。
+ * 公開情報と、本人が生前から知っていたこと（自分の役職・仲間・自分の結果）だけを含む。
+ * 生存者の秘密（人狼の現在の選択・能力の対象など）は含めない（UNAS 6.2）。
+ */
+export interface SpectatorGameView extends PublicGameView {
+  self: { id: string; name: string; seat: number; roleId: string; alive: false };
+  allies: AllyView[];
+  privateResults: PrivateResult[];
+  /** 夜: 観戦用のダミー操作（UNAS 6.2）。 */
+  night: { nightNumber: number; task: NightTask; completed: boolean } | null;
+}
+
+/** 参加者の画面情報（生存者と死亡者）。 */
+export type ParticipantGameView =
+  { kind: "PLAYER"; view: PlayerGameView } | { kind: "SPECTATOR"; view: SpectatorGameView };
+
+/** 受信者ごとの画面情報。オンラインではこれだけを送る（P-35）。 */
+export type ViewerGameView = ParticipantGameView | { kind: "GM"; view: PublicGameView };
 
 export function publicView(state: GameState): PublicGameView {
   return {
@@ -120,15 +146,63 @@ export function publicView(state: GameState): PublicGameView {
     revealedRoles: isTerminalPhase(state.phase.phase)
       ? Object.fromEntries(state.players.map((p) => [p.id, p.roleId]))
       : null,
+    rolesConfirmed:
+      state.phase.phase === "ROLE_ASSIGNMENT"
+        ? {
+            confirmed: state.players.filter((p) => p.roleConfirmed).length,
+            total: state.players.length,
+          }
+        : null,
+    dayEnd:
+      state.phase.phase === "DAY"
+        ? { agreed: (state.dayEndRequests ?? []).length, required: dayEndThreshold(state) }
+        : null,
   };
 }
 
-/** 本人用の情報。存在しないプレイヤーなら null。 */
-export function playerView(state: GameState, playerId: string): PlayerGameView | null {
+/**
+ * GM に見せる情報。Phase 4 は AUTO_GM だけなので、GM がプレイヤーとして参加しているかに
+ * 関係なく公開情報だけにする（GM の秘密情報の閲覧は Phase 5。D-002 / D-033）。
+ */
+export function gmView(state: GameState): PublicGameView {
+  return publicView(state);
+}
+
+/** 参加者に見せる情報。死亡者には Spectator 用の情報を返す。存在しないプレイヤーなら null。 */
+export function participantView(state: GameState, playerId: string): ParticipantGameView | null {
   const self = findPlayer(state, playerId);
   if (self === undefined) return null;
-  const role = findRole(state.ruleset, self.roleId);
+  if (self.alive) {
+    const view = playerView(state, playerId);
+    return view === null ? null : { kind: "PLAYER", view };
+  }
+  const view = spectatorView(state, playerId);
+  return view === null ? null : { kind: "SPECTATOR", view };
+}
 
+/** 死亡者用の情報。生きている人や存在しない人には null を返す。 */
+export function spectatorView(state: GameState, playerId: string): SpectatorGameView | null {
+  const self = findPlayer(state, playerId);
+  if (self === undefined || self.alive) return null;
+  const night = state.night;
+  const task = state.phase.phase === "NIGHT" ? night?.tasks[playerId] : undefined;
+  return {
+    ...publicView(state),
+    self: { id: self.id, name: self.name, seat: self.seat, roleId: self.roleId, alive: false },
+    allies: alliesOf(state, playerId),
+    privateResults: state.privateResults.filter((r) => r.playerId === self.id),
+    night:
+      night === null || task === undefined || task.kind === "ABILITY"
+        ? null
+        : { nightNumber: night.nightNumber, task, completed: night.completed[playerId] === true },
+  };
+}
+
+/** 本人が知ってよい仲間（同じ役職の仲間・2 人 1 組の相手）。 */
+function alliesOf(state: GameState, playerId: string): AllyView[] {
+  const self = findPlayer(state, playerId);
+  if (self === undefined) return [];
+  const role = findRole(state.ruleset, self.roleId);
   const allies: AllyView[] = [];
   for (const rule of role.visibilityRules) {
     if (rule.type === "SEE_ROLE_MEMBERS") {
@@ -144,6 +218,14 @@ export function playerView(state: GameState, playerId: string): PlayerGameView |
       }
     }
   }
+  return allies;
+}
+
+/** 本人用の情報。存在しないプレイヤーなら null。 */
+export function playerView(state: GameState, playerId: string): PlayerGameView | null {
+  const self = findPlayer(state, playerId);
+  if (self === undefined) return null;
+  const allies = alliesOf(state, playerId);
 
   const round = state.voting;
   const ownVote =
@@ -166,6 +248,7 @@ export function playerView(state: GameState, playerId: string): PlayerGameView |
     privateResults: state.privateResults.filter((r) => r.playerId === self.id),
     ownVote,
     voteOptions: round !== null && self.alive ? voteOptions(state, self.id) : [],
+    ownDayEndRequest: state.phase.phase === "DAY" && (state.dayEndRequests ?? []).includes(self.id),
   };
 }
 
