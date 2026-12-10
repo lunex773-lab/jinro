@@ -1,10 +1,11 @@
 import { z } from "zod";
-import { GM_MODES } from "../constants/gm-modes";
+import { AVAILABLE_GM_MODES } from "../constants/gm-modes";
 import { displayNameSchema } from "./common";
 
 export const createRoomRequestSchema = z
   .object({
-    gmMode: z.enum(GM_MODES).default("HUMAN_GM"),
+    /** Phase 4 は AUTO_GM だけ（D-033）。 */
+    gmMode: z.enum(AVAILABLE_GM_MODES).default("AUTO_GM"),
   })
   .strict();
 export type CreateRoomRequest = z.infer<typeof createRoomRequestSchema>;

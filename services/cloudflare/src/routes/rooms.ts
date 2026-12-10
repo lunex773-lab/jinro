@@ -20,7 +20,7 @@ import {
 } from "../repositories/rooms";
 import { clearPlayerToken, readPlayerToken, writePlayerToken } from "../security/cookies";
 import { generateRoomCode } from "../security/crypto";
-import { requireGm } from "../security/gm-auth";
+import { findGm, requireGm } from "../security/gm-auth";
 
 const MAX_CODE_ATTEMPTS = 5;
 
@@ -112,7 +112,9 @@ export const roomRoutes = new Hono<AppBindings>()
       }
     }
     const request = await parseJsonBody(c, joinRoomRequestSchema);
-    const result = await stub.join(request.displayName, Date.now());
+    // GM のトークンを持つ端末からの参加は、GM 本人の参加として扱う（AUTO_GM。P-39）。
+    const gm = await findGm(c);
+    const result = await stub.join(request.displayName, Date.now(), gm?.gmId ?? null);
     if (!result.ok) throw AppError.from(result.error);
     writePlayerToken(c, roomId, result.value.token);
     const body: JoinRoomResponse = {

@@ -32,6 +32,11 @@ export function appendEvent<K extends ServerEventType>(
     eventType: K;
     recipients: readonly string[];
     project: Projection<K>;
+    /**
+     * 同じ種類の古いイベントを消して最新の 1 件だけを残す（画面情報のイベント。P-35）。
+     * 再接続はスナップショットで戻るので、古い画面情報は要らない。保存量を抑えるため。
+     */
+    keepLatestOnly?: boolean;
   },
 ): Delivery[] {
   const deliveries: Delivery[] = [];
@@ -40,7 +45,15 @@ export function appendEvent<K extends ServerEventType>(
   for (const streamKey of params.recipients) {
     const payload = params.project(streamKey);
     if (payload === null) continue;
+    // 番号は消す前に決める（最新の行を消しても番号が戻らないように）。
     const sequence = lastSequence(storage, streamKey) + 1;
+    if (params.keepLatestOnly === true) {
+      storage.sql.exec(
+        `DELETE FROM streams WHERE stream_key = ? AND event_type = ?`,
+        streamKey,
+        params.eventType,
+      );
+    }
     const envelope: GameEventEnvelope<K, ServerEventPayloads[K]> = {
       eventId,
       roomId: params.roomId,
@@ -51,10 +64,11 @@ export function appendEvent<K extends ServerEventType>(
       payload,
     };
     storage.sql.exec(
-      `INSERT INTO streams (stream_key, seq, envelope) VALUES (?, ?, ?)`,
+      `INSERT INTO streams (stream_key, seq, envelope, event_type) VALUES (?, ?, ?, ?)`,
       streamKey,
       sequence,
       JSON.stringify(envelope),
+      params.eventType,
     );
     deliveries.push({ streamKey, event: envelope as ServerEvent });
   }

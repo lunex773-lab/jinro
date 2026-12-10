@@ -50,7 +50,7 @@ export class TestClient {
     return r.body.gmId;
   }
 
-  async createRoom(gmMode = "HUMAN_GM"): Promise<{ roomId: string; code: string }> {
+  async createRoom(gmMode = "AUTO_GM"): Promise<{ roomId: string; code: string }> {
     const r = await this.json<{ roomId: string; code: string }>("/api/rooms", {
       method: "POST",
       body: { gmMode },

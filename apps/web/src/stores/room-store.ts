@@ -43,6 +43,8 @@ function applyEvent(snapshot: RoomSnapshot, event: ServerEvent): RoomSnapshot {
       };
     case "ROOM_UPDATED":
       return { ...snapshot, room: event.payload.room };
+    case "GAME_UPDATED":
+      return { ...snapshot, game: event.payload.game };
   }
 }
 
@@ -85,6 +87,8 @@ export const useRoomStore = create<RoomState>((set, get) => ({
             },
           });
         }
+        return false;
+      case "ACK":
         return false;
       case "ERROR":
         set({ lastError: message.code });

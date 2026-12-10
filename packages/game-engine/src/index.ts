@@ -18,3 +18,4 @@ export {
 export { evaluateVictory } from "./victory/victory";
 export { voteOptions } from "./voting/voting";
 export * from "./view/view";
+export * from "./setup/online";

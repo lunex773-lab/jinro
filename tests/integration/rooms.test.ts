@@ -133,7 +133,7 @@ describe("rooms", () => {
     const asGm = await gm.json<{ you: { kind: string; gmId: string } }>(
       `/api/rooms/${roomId}?as=gm`,
     );
-    expect(asGm.body.you).toEqual({ kind: "GM", gmId });
+    expect(asGm.body.you).toEqual({ kind: "GM", gmId, playerId: null });
   });
 
   it("lets a player leave in the lobby and frees the name", async () => {

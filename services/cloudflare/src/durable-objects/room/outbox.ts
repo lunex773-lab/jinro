@@ -13,6 +13,14 @@ export type OutboxMessage =
       joinedAt: number;
     }
   | { kind: "PLAYER_LEFT"; playerId: string; leftAt: number }
+  /** ルームの状態（とルームコード）の更新。もう一度遊ぶときはコードが変わることがある（P-46）。 */
+  | {
+      kind: "ROOM_STATUS";
+      roomId: string;
+      status: "OPEN" | "IN_GAME" | "FINISHED" | "CANCELLED";
+      code: string;
+      updatedAt: number;
+    }
   | {
       kind: "AUDIT";
       id: string;
@@ -45,6 +53,10 @@ export function toD1Statement(db: D1Database, message: OutboxMessage): D1Prepare
       return db
         .prepare(`UPDATE players SET left_at = ? WHERE id = ? AND left_at IS NULL`)
         .bind(message.leftAt, message.playerId);
+    case "ROOM_STATUS":
+      return db
+        .prepare(`UPDATE rooms SET status = ?, code = ?, updated_at = ? WHERE id = ?`)
+        .bind(message.status, message.code, message.updatedAt, message.roomId);
     case "AUDIT":
       return db
         .prepare(

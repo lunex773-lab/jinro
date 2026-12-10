@@ -5,6 +5,8 @@
  */
 export const TIMER_KEYS = {
   outboxRetry: "outbox-retry",
+  /** ゲームの自動進行（締切・発表の表示時間。P-37）。 */
+  gameProgress: "game-progress",
 } as const;
 
 export function putTimer(storage: DurableObjectStorage, key: string, dueAt: number): void {
@@ -18,6 +20,15 @@ export function putTimer(storage: DurableObjectStorage, key: string, dueAt: numb
 
 export function deleteTimer(storage: DurableObjectStorage, key: string): void {
   storage.sql.exec(`DELETE FROM timers WHERE timer_key = ?`, key);
+}
+
+/** タイマーの時刻（なければ null）。同じ時刻を書き直さないために使う（書き込み量の節約）。 */
+export function timerDue(storage: DurableObjectStorage, key: string): number | null {
+  return (
+    storage.sql
+      .exec<{ due_at: number }>(`SELECT due_at FROM timers WHERE timer_key = ?`, key)
+      .toArray()[0]?.due_at ?? null
+  );
 }
 
 export function dueTimers(storage: DurableObjectStorage, now: number): string[] {

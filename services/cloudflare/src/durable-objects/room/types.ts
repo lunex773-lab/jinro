@@ -1,5 +1,5 @@
 import type { PhaseState } from "@werewolf-gm/game-engine";
-import type { GmMode } from "@werewolf-gm/shared";
+import type { GmMode, RoomSettings } from "@werewolf-gm/shared";
 
 /** ルームの正本（DO Storage の "room" キー）。 */
 export interface RoomRecord {
@@ -8,7 +8,10 @@ export interface RoomRecord {
   gmId: string;
   gmMode: GmMode;
   createdAt: number;
+  /** ロビーのフェーズ（ゲーム中・終了後はゲームの状態のフェーズを使う）。 */
   phase: PhaseState;
+  /** ルームの設定（P-38）。Phase 1 で作ったルームにはないので、読み込み時に初期値を入れる。 */
+  settings: RoomSettings;
 }
 
 /**

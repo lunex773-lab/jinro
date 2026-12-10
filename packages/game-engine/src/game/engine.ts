@@ -64,6 +64,11 @@ export interface CreateGameInput {
   settings: GameSettings;
   /** 省略時は初期プリセット。 */
   ruleset?: RuleSet;
+  /**
+   * 開始前（ロビー）の phaseVersion。オンラインで同じルームの 2 回目以降のゲームを始めるとき、
+   * 版の番号が前のゲームより戻らないようにする（古い操作を確実に拒否するため）。省略時は 1。
+   */
+  lobbyPhaseVersion?: number;
 }
 
 type EngineResult = Result<GameState, DomainError>;
@@ -112,7 +117,10 @@ export function createGame(input: CreateGameInput, ctx: EngineContext): EngineRe
     roleConfirmed: false,
   }));
 
-  const lobby = initialPhaseState({ now: ctx.now, eventId: ctx.newId() });
+  const lobby = {
+    ...initialPhaseState({ now: ctx.now, eventId: ctx.newId() }),
+    phaseVersion: input.lobbyPhaseVersion ?? 1,
+  };
   const phase = transitionPhase(lobby, {
     to: "ROLE_ASSIGNMENT",
     now: ctx.now,
