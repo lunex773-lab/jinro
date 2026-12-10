@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { PublicGameView } from "@werewolf-gm/game-engine";
 import type {
   PlayerPublicView,
   RoomSnapshot,
@@ -43,8 +44,23 @@ function applyEvent(snapshot: RoomSnapshot, event: ServerEvent): RoomSnapshot {
       };
     case "ROOM_UPDATED":
       return { ...snapshot, room: event.payload.room };
-    case "GAME_UPDATED":
-      return { ...snapshot, game: event.payload.game };
+    case "GAME_UPDATED": {
+      const { game } = event.payload;
+      if (game === null) return { ...snapshot, game };
+      // ゲーム中のフェーズは画面情報が正（ルーム情報はルームの状態が変わったときだけ届く）。
+      const view = game.view as PublicGameView;
+      return {
+        ...snapshot,
+        game,
+        room: {
+          ...snapshot.room,
+          phase: view.phase,
+          phaseVersion: view.phaseVersion,
+          deadlineAt: view.deadlineAt,
+          paused: view.paused,
+        },
+      };
+    }
   }
 }
 

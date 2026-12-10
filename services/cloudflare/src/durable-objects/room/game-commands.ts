@@ -44,7 +44,7 @@ export function toOperation(actor: Actor, message: ClientCommandMessage): Result
         return ok({
           kind: "ENGINE",
           command: { type: "ADVANCE", force: true },
-          audit: "ROLES_FORCED",
+          audit: "FORCE_ADVANCED",
         });
       case "PAUSE":
         return ok({ kind: "ENGINE", command: { type: "PAUSE" }, audit: "GAME_PAUSED" });

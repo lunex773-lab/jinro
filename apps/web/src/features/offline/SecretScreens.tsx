@@ -168,7 +168,7 @@ export function NightTurn(props: {
   );
 }
 
-function AbilityChooser(props: {
+export function AbilityChooser(props: {
   view: PlayerGameView;
   ability: AbilityChoiceView;
   info: { name: string; description: string };

@@ -45,7 +45,8 @@ test("GM がルームを作り、QR の URL から参加した人がロビーに
   // 参加用 QR コード（SVG）と、参加者がまだいない表示。
   await expect(gm.page.locator("svg title", { hasText: "参加用 URL" })).toHaveCount(1);
   await expect(gm.page.getByText("まだ参加者はいません。")).toBeVisible();
-  await expect(gm.page.getByRole("button", { name: "ゲームを開始（準備中）" })).toBeDisabled();
+  await expect(gm.page.getByRole("button", { name: "ゲームを開始" })).toBeDisabled();
+  await expect(gm.page.getByText("3 人以上集まると開始できます。")).toBeVisible();
 
   // 1 人目：QR コードの URL（/join/<コード>）から参加。
   const taro = await newDevice(browser);

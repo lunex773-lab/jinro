@@ -9,11 +9,11 @@ import { ja } from "../../i18n/ja";
 
 const r = ja.offline.results;
 
-export function nameMap(view: PublicGameView): Map<string, string> {
+export function nameMap(view: Pick<PublicGameView, "players">): Map<string, string> {
   return new Map(view.players.map((p) => [p.id, p.name]));
 }
 
-export function namesOf(view: PublicGameView, ids: readonly string[]): string {
+export function namesOf(view: Pick<PublicGameView, "players">, ids: readonly string[]): string {
   const names = nameMap(view);
   return ids.map((id) => names.get(id) ?? "?").join("、");
 }
@@ -47,7 +47,9 @@ export function factionName(game: GameState, factionId: string | null): string {
 }
 
 /** 本人の画面に出す仲間（人狼は仲間、恋人は相手）。 */
-export function alliesText(view: PlayerGameView): { label: string; names: string } | null {
+export function alliesText(
+  view: Pick<PlayerGameView, "allies" | "players">,
+): { label: string; names: string } | null {
   if (view.allies.length === 0) return null;
   const isPartner = view.allies.every((a) => a.relation === "LINKED_PARTNER");
   return {

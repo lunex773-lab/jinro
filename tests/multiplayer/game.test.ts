@@ -285,20 +285,33 @@ describe("GM operations", () => {
     closeAll(table);
   });
 
-  it("rejects settings with unknown roles or an impossible composition", async () => {
+  it("rejects unknown roles, keeps compositions being edited, and checks them at the start", async () => {
     const table = await setUpTable(FIVE, FIXED_FIVE);
     const { gm } = table;
-    for (const composition of <Record<string, number>[]>[
-      { wizard: 1, villager: 4 },
-      { villager: 5 },
-      { werewolf: 3, villager: 2 },
-    ]) {
-      const reply = await gm.command({
+    const update = (composition: Record<string, number>) =>
+      gm.command({
         type: "GM_COMMAND",
         command: { type: "UPDATE_SETTINGS", settings: { ...FAST_SETTINGS, composition } },
       });
-      expect(reply).toMatchObject({ type: "ERROR", code: "VALIDATION_FAILED" });
+    expect(await update({ wizard: 1, villager: 4 })).toMatchObject({
+      type: "ERROR",
+      code: "VALIDATION_FAILED",
+    });
+    // 1 人ずつ増減して作る途中の配役（恋人 1 人など）も保存できる。開始はできない。
+    for (const composition of <Record<string, number>[]>[
+      { werewolf: 1, lover: 1, villager: 3 },
+      { villager: 5 },
+      { werewolf: 3, villager: 2 },
+    ]) {
+      expect(await update(composition)).toMatchObject({ type: "ACK" });
+      gm.drain();
+      expect(gm.snapshot?.room.settings.composition).toEqual(composition);
+      expect(await gm.command({ type: "GM_COMMAND", command: { type: "START" } })).toMatchObject({
+        type: "ERROR",
+        code: "VALIDATION_FAILED",
+      });
     }
+    expect(gm.phase()).toBe("LOBBY");
     closeAll(table);
   });
 });

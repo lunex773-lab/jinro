@@ -1,9 +1,16 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { ConnectionBanner } from "../../components/ConnectionBanner";
-import { PlayerList } from "../../components/PlayerList";
 import { PrivacyShield } from "../../components/PrivacyShield";
 import { Button, ButtonLink, Card, ErrorText, Screen, ui } from "../../components/ui";
+import { OnlineGame } from "../../features/online/GameScreens";
+import {
+  LobbyPlayers,
+  SettingsEditor,
+  SettingsSummary,
+  StartPanel,
+} from "../../features/online/LobbyPanels";
+import { gameOf } from "../../features/online/rules";
 import { useRoomConnection } from "../../features/room/useRoomConnection";
 import { ja } from "../../i18n/ja";
 import { ApiError, api } from "../../services/api";
@@ -58,10 +65,15 @@ export function PlayerRoomPage() {
 }
 
 function PlayerRoom(props: { roomId: string; onLeft: () => void }) {
-  useRoomConnection(props.roomId, "player");
+  const run = useRoomConnection(props.roomId, "player");
   const snapshot = useRoomStore((s) => s.snapshot);
   const status = useRoomStore((s) => s.status);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    // GM に外された（サーバーが接続を閉じた）。参加履歴からも消す。
+    if (status === "closed") forgetJoin(props.roomId);
+  }, [status, props.roomId]);
 
   const leave = async () => {
     if (!window.confirm(ja.room.leaveConfirm)) return;
@@ -74,16 +86,36 @@ function PlayerRoom(props: { roomId: string; onLeft: () => void }) {
     }
   };
 
-  const selfId = snapshot?.you.kind === "PLAYER" ? snapshot.you.playerId : undefined;
+  const you = snapshot?.you.kind === "PLAYER" ? snapshot.you : null;
+  const isGm = you?.isGm === true;
+  const game = gameOf(snapshot);
   const inLobby = snapshot?.room.phase === "LOBBY";
 
+  if (status === "closed") {
+    return (
+      <Screen title={ja.room.lobby} backTo="/">
+        <p data-testid="removed">{ja.online.lobby.removed}</p>
+        <ButtonLink to="/">{ja.common.home}</ButtonLink>
+      </Screen>
+    );
+  }
+
   return (
-    <Screen title={ja.room.lobby} backTo="/">
+    <Screen title={game === null ? ja.room.lobby : ja.online.game} backTo="/">
       {/* ゲーム開始後は役職などの秘密情報を表示するので、バックグラウンド時に隠す。 */}
       <PrivacyShield enabled={snapshot !== null && !inLobby} />
       <ConnectionBanner status={status} />
       {snapshot === null ? (
         <p className={ui.muted}>{ja.common.loading}</p>
+      ) : game !== null ? (
+        <>
+          {isGm && (
+            <ButtonLink to={`/gm/rooms/${props.roomId}`} variant="secondary">
+              {ja.online.lobby.toGmScreen}
+            </ButtonLink>
+          )}
+          <OnlineGame game={game} run={run} isGm={isGm} />
+        </>
       ) : (
         <>
           <Card>
@@ -91,21 +123,36 @@ function PlayerRoom(props: { roomId: string; onLeft: () => void }) {
               {ja.room.code}：
               <strong style={{ letterSpacing: "0.2em" }}>{snapshot.room.code}</strong>
             </p>
-            {snapshot.you.kind === "PLAYER" && (
+            {you !== null && (
               <p style={{ margin: 0, fontSize: "1.2rem" }} data-testid="self-name">
-                {snapshot.you.displayName}
+                {you.displayName}
               </p>
             )}
-            {inLobby && <p className={ui.muted}>{ja.room.waiting}</p>}
+            {!isGm && <p className={ui.muted}>{ja.room.waiting}</p>}
           </Card>
-          <Card title={`${ja.room.players}（${snapshot.players.length}）`}>
-            <PlayerList players={snapshot.players} selfId={selfId} />
-          </Card>
-          {inLobby && (
-            <Button variant="danger" onClick={() => void leave()}>
-              {ja.room.leave}
-            </Button>
+          <LobbyPlayers
+            players={snapshot.players}
+            selfId={you?.playerId}
+            run={isGm ? run : undefined}
+          />
+          {isGm ? (
+            <>
+              <ButtonLink to={`/gm/rooms/${props.roomId}`} variant="secondary">
+                {ja.online.lobby.toGmScreen}
+              </ButtonLink>
+              <SettingsEditor
+                room={snapshot.room}
+                playerCount={snapshot.players.length}
+                run={run}
+              />
+              <StartPanel room={snapshot.room} playerCount={snapshot.players.length} run={run} />
+            </>
+          ) : (
+            <SettingsSummary room={snapshot.room} playerCount={snapshot.players.length} />
           )}
+          <Button variant="danger" onClick={() => void leave()}>
+            {ja.room.leave}
+          </Button>
           <ErrorText message={error} />
         </>
       )}

@@ -2,21 +2,30 @@ import { QRCodeSVG } from "qrcode.react";
 import { useState } from "react";
 import { useParams } from "react-router";
 import { ConnectionBanner } from "../../components/ConnectionBanner";
-import { PlayerList } from "../../components/PlayerList";
-import { Button, Card, Screen, ui } from "../../components/ui";
+import { Button, ButtonLink, Card, Screen, ui } from "../../components/ui";
+import { OnlineGame } from "../../features/online/GameScreens";
+import {
+  JoinAsPlayer,
+  LobbyPlayers,
+  SettingsEditor,
+  StartPanel,
+} from "../../features/online/LobbyPanels";
+import { gameOf } from "../../features/online/rules";
 import { useRoomConnection } from "../../features/room/useRoomConnection";
 import { ja } from "../../i18n/ja";
 import { useRoomStore } from "../../stores/room-store";
 
 export function GmRoomPage() {
   const { roomId } = useParams();
-  useRoomConnection(roomId, "gm");
+  const run = useRoomConnection(roomId, "gm");
   const snapshot = useRoomStore((s) => s.snapshot);
   const status = useRoomStore((s) => s.status);
   const [copied, setCopied] = useState(false);
 
   const joinUrl =
     snapshot === null ? "" : new URL(`/join/${snapshot.room.code}`, window.location.href).href;
+  const game = gameOf(snapshot);
+  const gmPlayerId = snapshot?.you.kind === "GM" ? snapshot.you.playerId : null;
 
   const copy = async () => {
     try {
@@ -28,10 +37,19 @@ export function GmRoomPage() {
   };
 
   return (
-    <Screen title={ja.room.lobby} backTo="/gm">
+    <Screen title={game === null ? ja.room.lobby : ja.online.game} backTo="/gm">
       <ConnectionBanner status={status} />
       {snapshot === null ? (
         <p className={ui.muted}>{ja.common.loading}</p>
+      ) : game !== null ? (
+        <>
+          {gmPlayerId !== null && (
+            <ButtonLink to={`/play/${snapshot.room.roomId}`} variant="secondary">
+              {ja.online.lobby.toPlayerScreen}
+            </ButtonLink>
+          )}
+          <OnlineGame game={game} run={run} isGm />
+        </>
       ) : (
         <>
           <Card title={ja.room.code}>
@@ -66,10 +84,16 @@ export function GmRoomPage() {
               {copied ? ja.room.copied : `${ja.room.joinUrl}を${ja.room.copy}`}
             </Button>
           </Card>
-          <Card title={`${ja.room.players}（${snapshot.players.length}）`}>
-            <PlayerList players={snapshot.players} />
-          </Card>
-          <Button disabled>{ja.room.startGame}</Button>
+          <LobbyPlayers players={snapshot.players} selfId={gmPlayerId ?? undefined} run={run} />
+          {gmPlayerId === null ? (
+            <JoinAsPlayer room={snapshot.room} />
+          ) : (
+            <ButtonLink to={`/play/${snapshot.room.roomId}`} variant="secondary">
+              {ja.online.lobby.toPlayerScreen}
+            </ButtonLink>
+          )}
+          <SettingsEditor room={snapshot.room} playerCount={snapshot.players.length} run={run} />
+          <StartPanel room={snapshot.room} playerCount={snapshot.players.length} run={run} />
         </>
       )}
     </Screen>

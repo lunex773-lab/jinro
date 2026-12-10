@@ -9,7 +9,6 @@ import {
   nextAutomaticStep,
   onlineGameSettings,
   resolveComposition,
-  validateComposition,
 } from "@werewolf-gm/game-engine";
 import type {
   ClientCommandMessage,
@@ -1119,10 +1118,10 @@ function settingsProblem(settings: RoomSettings): string | null {
   const known = new Set(PRESET_RULESET.roles.map((r) => r.id));
   const unknown = Object.keys(settings.composition).filter((id) => !known.has(id));
   if (unknown.length > 0) return "unknown role";
-  const total = Object.values(settings.composition).reduce((a, b) => a + b, 0);
-  // 人数との一致は開始時に確かめる（参加者が増減するため）。ここでは配役単体で組めるかだけを見る。
-  const issues = validateComposition(PRESET_RULESET, total, settings.composition);
-  return issues.length > 0 ? `invalid composition: ${issues.map((i) => i.code).join(", ")}` : null;
+  // 配役が組めるか（人数との一致・人狼の数・恋人の数）は開始時に確かめる。
+  // GM は 1 人ずつ増減して配役を作るので、途中の組めない状態も保存できるようにする
+  // （例: 恋人を 0 → 1 → 2 人にする）。
+  return null;
 }
 
 function send(ws: WebSocket, message: ServerMessage): void {

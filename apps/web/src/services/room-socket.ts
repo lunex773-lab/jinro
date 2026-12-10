@@ -52,6 +52,13 @@ export class RoomSocket {
     this.sendHello();
   }
 
+  /** 操作を送る。接続していなければ false（再接続後に送り直すのは呼び出し側）。 */
+  send(text: string): boolean {
+    if (this.ws?.readyState !== WebSocket.OPEN) return false;
+    this.ws.send(text);
+    return true;
+  }
+
   private open(status: ConnectionStatus): void {
     if (this.stopped) return;
     this.options.onStatus(status);
