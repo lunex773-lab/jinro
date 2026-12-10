@@ -102,6 +102,11 @@ test("自動 GM で 4 人が最後まで遊び、同じメンバーでもう一�
   }
   await expect(gm.page.getByText("夜の行動中です。")).toBeVisible();
 
+  // 途中で再読み込みしても、続きから遊べる（スナップショットから復元）。
+  await players[1]!.page.reload();
+  await expect(phaseOf(players[1]!.page)).toHaveAttribute("data-phase", "NIGHT");
+  await expect(players[1]!.page.getByTestId("night")).toBeVisible();
+
   // 夜の時間が来ると夜明け。占い師にだけ初日のお告げが届く。
   await expectPhase([gm, ...players], "NIGHT_RESOLUTION", 40_000);
   await expect(gm.page.getByTestId("dawn")).toHaveText("昨夜の犠牲者はいませんでした。");

@@ -7,7 +7,7 @@
 - **オフライン**（インターネット不要）: 1 台のスマホを順番に回して遊びます。役職の確認・夜の行動・投票・勝敗の判定をアプリが行います。ホーム画面に追加しておくと、電波のない場所でも開けます。
 - **オンライン**: GM がルームを作り、参加者は QR コードから各自のスマホで参加します。判定はすべてサーバー（Cloudflare Durable Objects）で行い、各自のスマホには自分に見えてよい情報だけを送ります。
 
-> 開発中。Phase 2（ゲームエンジンとオフラインの「1 台回し」）まで実装済みです。ネットなしで各自のスマホで遊ぶ「ホスト方式」（Phase 3）は保留しました。次はオンラインのゲーム本体（Phase 4）です。進み具合は [docs/implementation-status.md](docs/implementation-status.md) を参照してください。
+> 開発中。オフラインの「1 台回し」（Phase 2）と、自動 GM のオンライン対戦（Phase 4。承認待ち）まで実装済みです。ネットなしで各自のスマホで遊ぶ「ホスト方式」（Phase 3）は保留しました。人間 GM・ハイブリッドは Phase 5 の予定です。進み具合は [docs/implementation-status.md](docs/implementation-status.md) を参照してください。
 
 ## 構成
 
@@ -54,6 +54,7 @@ GitHub Actions から Cloudflare にデプロイします。初回に必要な�
 | [docs/decisions.md](docs/decisions.md)                         | 決定事項（設計書より優先） |
 | [docs/implementation-plan.md](docs/implementation-plan.md)     | Phase 0 の調査と計画       |
 | [docs/phase2-plan.md](docs/phase2-plan.md)                     | Phase 2 の計画             |
+| [docs/phase4-plan.md](docs/phase4-plan.md)                     | Phase 4 の計画             |
 | [docs/connection-test.md](docs/connection-test.md)             | 実機での接続テストの手順   |
 | [docs/architecture.md](docs/architecture.md)                   | アーキテクチャ             |
 | [docs/database.md](docs/database.md)                           | データベース               |

@@ -1,9 +1,10 @@
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { describe, expect, it } from "vitest";
 import { TestClient, eventually } from "../support/client";
-import type { Seat } from "../support/game";
 import {
   FAST_SETTINGS,
+  Seat,
   allIn,
   closeAll,
   expireDeadline,
@@ -85,7 +86,10 @@ describe("an AUTO_GM game from start to finish (Phase 4)", () => {
       delete view.privateResults;
       expect(JSON.stringify(view)).not.toMatch(/"targetId":"[^"]+"/);
     }
-    expect(players[0]!.player().ownVote).toEqual({ targetId: wolf.playerId });
+    // 配役は毎回ランダムなので、投票した人（人狼以外）で確かめる。
+    const voter = players.find((p) => p !== wolf)!;
+    expect(voter.player().ownVote).toEqual({ targetId: wolf.playerId });
+    expect(wolf.player().ownVote).toBeNull();
 
     await expireDeadline(roomId);
     await allIn(all, "VOTE_RESOLUTION");
@@ -353,7 +357,54 @@ describe("the GM as a player (AUTO_GM / D-002 / P-39)", () => {
   });
 });
 
+describe("reconnecting during a game", () => {
+  it("restores the game from the snapshot, with only the reconnecting player's secrets", async () => {
+    const table = await setUpTable(FIVE, FIXED_FIVE);
+    const { roomId, gm, players } = table;
+    await startAndConfirm(gm, players);
+    await expireDeadline(roomId);
+    await allIn([gm, ...players], "NIGHT");
+
+    // 通信が切れて、新しい接続でつながり直す（スナップショットから続きを表示する）。
+    const lost = players[2]!;
+    lost.socket.close();
+    const back = new Seat(lost.name, lost.client, await lost.client.connect(roomId), lost.playerId);
+    await back.hello();
+    expect(back.phase()).toBe("NIGHT");
+    expect(back.game?.kind).toBe("PLAYER");
+    expect(back.player().self.roleId).toBe(lost.roleId());
+    expect(back.player().night?.nightNumber).toBe(1);
+    expect(JSON.stringify(back.game)).toBe(JSON.stringify(lost.game));
+
+    // つながり直した接続で操作を続けられる。
+    await expireDeadline(roomId);
+    await back.until((s) => s.phase() === "NIGHT_RESOLUTION");
+    await expireDeadline(roomId);
+    await back.until((s) => s.phase() === "DAY");
+    await back.ok({ type: "PLAYER_END_DAY", agree: true });
+    await gm.until((s) => s.publicView().dayEnd?.agreed === 1);
+    expect(back.player().ownDayEndRequest).toBe(true);
+    back.socket.close();
+    closeAll(table);
+  });
+});
+
 describe("room creation (D-033 / P-47)", () => {
+  it("does not start a room made with a GM mode that is not available yet", async () => {
+    const table = await setUpTable(FIVE.slice(0, 3));
+    // Phase 1 で作られた人間 GM のルームを再現する（今は API では作れない）。
+    const stub = env.ROOM.getByName(table.roomId);
+    await runInDurableObject(stub, (_instance, state) => {
+      const room = state.storage.kv.get<Record<string, unknown>>("room");
+      state.storage.kv.put("room", { ...room, gmMode: "HUMAN_GM" });
+    });
+    await evictDurableObject(stub);
+    const reply = await table.gm.command({ type: "GM_COMMAND", command: { type: "START" } });
+    expect(reply).toMatchObject({ type: "ERROR", code: "CONFLICT" });
+    expect(await storedGame(table.roomId)).toBeNull();
+    closeAll(table);
+  });
+
   it("rejects GM modes that are not available yet", async () => {
     const gm = new TestClient();
     await gm.becomeGm();

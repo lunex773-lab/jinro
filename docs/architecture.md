@@ -58,9 +58,10 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 
 ### 4.1 状態
 
-- DO の SQLite に `players`・`streams`・`outbox`・`timers` を持つ（`database.md`）。ルーム情報とフェーズは KV ストレージに持つ。
-- スキーマは `schema_version` で管理し、起動時に移行する。
-- フェーズ遷移は `packages/game-engine` の State Machine（`transitionPhase`）だけを通す。`phaseVersion` で古い操作を拒否する。
+- DO の SQLite に `players`・`streams`・`outbox`・`timers`・`commands` を持つ（`database.md`）。ルーム情報（設定を含む）とゲームの状態（`GameState`）は KV ストレージに持つ。
+- スキーマは `schema_version` で管理し、起動時に移行する（現在 2）。
+- フェーズ遷移は `packages/game-engine` の State Machine（`transitionPhase`）とエンジン（`applyCommand`）だけを通す。`phaseVersion` で古い操作を拒否する。
+- ゲームの勝敗・役職・能力・締切の判定はすべてサーバー（エンジン）が行い、端末は表示と操作の送信だけをする。
 
 ### 4.2 イベント配信（受信者ごとの投影）
 
@@ -69,6 +70,15 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 - 受信者ごとのイベントは `streams` に保存し、再接続時に `HELLO{lastSequence}` を受けて **スナップショット＋取りこぼしたイベント**を返す（最大 500 件）。
 - 送信は DB のトランザクション確定後（`afterCommit`）に行う。
 - 接続・切断（PRESENCE）は保存しない一時メッセージとして送る（Free プランの書き込み量を節約。D-016）。
+- **ゲームの画面情報（P-35）**: 処理の前後で全受信者の画面情報（`game-views.ts`。エンジンの `participantView` / `gmView`）を作り、JSON が変わった受信者にだけ `GAME_UPDATED` を送る。ゲームの状態そのものは送らない。`GAME_UPDATED` はストリームごとに最新の 1 件だけを残す（`keepLatestOnly`）。
+- **詰め物（P-42）**: 夜と夜明けは、全受信者の `GAME_UPDATED` を同じバイト数（最も長いものを 1KB 単位に切り上げ）にそろえる。役職や能力の有無で通信量が変わらないようにするため。端末から送る夜の操作も 512 文字にそろえる。
+
+### 4.2b 操作の処理（P-36）
+
+1. WebSocket で操作（`commandId`・`phaseVersion` 付き）を受け取る。`commands` テーブルに同じ ID があれば、前回の返事をそのまま返す。
+2. 送った人（GM・GM 本人の参加者・参加者）と操作の種類から、許される操作かを確かめる（`game-commands.ts`）。
+3. 1 つのトランザクションで「締切の処理（自動進行）→ 版の確認 → 操作 → 締切の処理 → 保存 → 配信の準備 → D1 への反映（Outbox）→ 次の締切のタイマー → 返事の保存」を行う。
+4. 確定後に配信し、`ACK` か `ERROR`（`commandId` 付き）を返す。
 
 ### 4.3 WebSocket
 
@@ -80,7 +90,8 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 ### 4.4 タイマー（内部スケジューラー）
 
 - DO の Alarm は 1 本しか設定できないため、`timers` テーブルに複数のタイマーを持ち、最も早い時刻を Alarm に設定する（P-02）。
-- Phase 1 で使っているのは Outbox の再送タイマーだけ。夜・投票の締切は Phase 2 でここに載せる。
+- タイマーは `outbox-retry`（Outbox の再送）と `game-progress`（ゲームの自動進行。P-37）。
+- 自動進行: エンジンの `nextAutomaticStep(state)`（純粋関数）が「締切が来たら何をするか」を返す。DO は Alarm のときと、各操作の前後にこれを適用する（最大 20 段）。役職確認がそろってから 3 秒で夜、夜明けと投票結果は 10 秒表示してから次へ。一時停止中は進めない（再開時に止めていた時間だけ締切を延ばす）。
 
 ### 4.5 Outbox（DO → D1）
 
@@ -98,7 +109,8 @@ Room Durable Object（ルームごと）   D1（索引・履歴・監査）
 - React 19 + Vite + react-router + Zustand。文言は `src/i18n/ja.ts` に集約（D-005）。
 - `services/api.ts`: REST クライアント。エラーコードを日本語の文言に変換する。
 - `services/room-socket.ts`: WebSocket。指数バックオフで再接続し、画面復帰・回線復帰時はすぐ再接続する。25 秒ごとに `ping`。3 回続けて失敗したら REST で権限を確認し、権限がなければ再接続をやめる。
-- `stores/room-store.ts`: スナップショットとイベントを適用する。番号の飛びを見つけたら再同期を要求する。
+- `stores/room-store.ts`: スナップショットとイベントを適用する。番号の飛びを見つけたら再同期を要求する。`GAME_UPDATED` の画面情報からルームのフェーズを更新する。
+- `features/online/`: オンライン対戦の画面（Phase 4）。`commands.ts` が操作に `commandId`・`phaseVersion` を付けて送り、返事（`ACK` / `ERROR`）と対応付ける。返事のない操作は再接続時に同じ ID で送り直す。夜の操作は 512 文字にそろえる（P-42）。画面は受け取った画面情報を表示するだけで、判定はしない。
 - `components/PrivacyShield.tsx`: ゲーム中は、画面が裏に回ったときに内容を隠し、タップするまで表示しない（ロビーでは無効）。
 - セキュリティヘッダー（CSP、`X-Frame-Options: DENY` など）は `public/_headers` で付ける。
 - `features/offline/`: オフライン「1 台回し」（§8）。`features/pwa/`: Service Worker の登録と更新の通知。
